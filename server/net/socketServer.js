@@ -10,6 +10,7 @@ const { RoomError } = require('../rooms/Room');
 const { GameError } = require('../engine/PokerGame');
 const { UnavailableError } = require('../db/errors');
 const { readToken } = require('../accounts/routes');
+const { log } = require('../log');
 
 const MAX_PAYLOAD_BYTES = 4096;
 const RATE_LIMIT = { windowMs: 1000, max: 40 };
@@ -27,7 +28,7 @@ function attachSocketServer(httpServer, { manager = new RoomManager(), accounts 
     try {
       if (accounts) socket.data.user = await accounts.userFromToken(readToken(socket.handshake.headers.cookie));
     } catch (error) {
-      if (!(error instanceof UnavailableError)) console.error('[socket] conta', error);
+      if (!(error instanceof UnavailableError)) log.error('socket.auth_error', error);
     }
     next();
   });
@@ -132,7 +133,7 @@ function attachSocketServer(httpServer, { manager = new RoomManager(), accounts 
           if (error instanceof RoomError || error instanceof GameError || error instanceof UnavailableError) {
             reply({ ok: false, error: { code: error.code, message: error.message } });
           } else {
-            console.error('[socket]', name, error);
+            log.error('socket.error', error, { request: name });
             reply({ ok: false, error: { code: 'INTERNAL', message: 'Algo deu errado no servidor' } });
           }
         };

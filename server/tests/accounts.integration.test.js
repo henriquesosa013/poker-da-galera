@@ -60,6 +60,7 @@ describe('contas pela rede (FR12, FR16.2, NFR10)', () => {
   test('o cookie e httpOnly, a foto aparece para quem esta na sala e sair encerra a sessao', async () => {
     const { url } = await boot(new MemoryStore());
     const ana = await signUp(url, 'Ana');
+    expect(await (await fetch(`${url}/health`)).json()).toMatchObject({ ok: true, db: 'up' });
     expect(ana.setCookie).toMatch(/HttpOnly/i);
     expect(ana.setCookie).toMatch(/SameSite=Lax/i);
 
@@ -135,6 +136,7 @@ describe('Ranqueada pela rede (FR13, FR14.7, FR18)', () => {
   test('sem banco, o Casual funciona e as contas avisam que estao fora do ar (NFR12)', async () => {
     const { url } = await boot(null);
     expect(await (await api(url, 'GET', '/me')).json()).toEqual({ enabled: false, user: null });
+    expect(await (await fetch(`${url}/health`)).json()).toMatchObject({ ok: true, db: 'off', online: 0 });
     expect((await api(url, 'POST', '/login', { body: { username: 'Ana', password: 'senha-boa-123' } })).status).toBe(503);
     const a = client(url);
     expect((await a.call('room:create', { name: 'Ana', avatar: 0 })).ok).toBe(true);

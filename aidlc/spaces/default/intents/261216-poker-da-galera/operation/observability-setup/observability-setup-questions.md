@@ -7,17 +7,17 @@ Já conferido antes de perguntar:
 - O servidor hoje só escreve no log quando sobe e quando acontece um erro inesperado.
 - O serviço dorme depois de **15 minutos** sem tráfego e leva cerca de 1 minuto para acordar
   (https://render.com/docs/free).
-- É um processo só, sem banco nem outros serviços, então não há o que rastrear entre serviços.
+- É um processo só. Desde 2026-12-17 ele usa o MongoDB Atlas para contas e salas Ranqueadas.
 
 ## Q1. [Operações] O que acompanhar?
 Com mais registros no log, dá para saber depois se uma sala caiu, quantas pessoas jogavam ou se o servidor
-reiniciou. Isso exige mudar um pouco o código e publicar de novo.
+reiniciou. Isso exige mudar um pouco o código e publicar de novo. (Pergunta refeita em 2026-12-17, depois das contas e do banco.)
 
 A. Só o que o Render já mostra, sem mudar o código
-B. O que o Render mostra, mais registros no servidor: sala criada e encerrada, entradas e quedas, mãos jogadas e erros, sem nomes nem cartas
+B. O que o Render mostra, mais registros no servidor: salas, entradas e quedas, mãos jogadas, contas criadas, logins recusados, falhas do banco e erros, sem nomes, senhas nem cartas
 X. Other (please specify)
 
-[Answer]:
+[Answer]: B. O que o Render mostra, mais registros no servidor
 
 ## Q2. [Operações] Como você quer ser avisado de problemas?
 O Render pode mandar e-mail quando uma publicação falha ou quando o serviço para de responder. A opção fica no

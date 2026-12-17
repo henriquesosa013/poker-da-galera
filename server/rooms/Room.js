@@ -13,6 +13,7 @@ const { EventEmitter } = require('events');
 const { PokerGame, GameError, DEFAULT_SETTINGS, MAX_SEATS, BETTING_PHASES } = require('../engine/PokerGame');
 const { Drawing } = require('./Drawing');
 const { Ledger, BUY_IN } = require('./Ledger');
+const { log } = require('../log');
 const { decide, botDelay, BOT_NAMES } = require('../engine/botAI');
 
 const MAX_SPECTATORS = 17;
@@ -583,7 +584,7 @@ class Room extends EventEmitter {
       try {
         fn();
       } catch (error) {
-        if (!(error instanceof GameError)) console.error('[sala]', this.code, error);
+        if (!(error instanceof GameError)) log.error('room.timer_error', error, { room: this.code });
         this._afterEngineChange();
       }
     }, Math.max(0, ms));

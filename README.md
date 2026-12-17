@@ -121,6 +121,12 @@ client/
   fichas voltam. O troféu no topo mostra o ranking da sala.
 - **15 dias**: a sala Ranqueada é apagada, com as reservas, depois de 15 dias sem ninguém entrar.
 
+## Monitoramento
+
+- `/health` mostra se o site está no ar (`ok`), se o banco responde (`db`) e quantas pessoas estão jogando (`online`).
+- O servidor escreve uma linha JSON por acontecimento (salas, mãos, contas, erros), sem nomes, senhas nem cartas. No
+  Render, em **Logs**, busque por `"level":"error"` para ver só os erros.
+
 ## Lápis
 
 Quem está sentado pode ligar o lápis (botão no topo, à direita) e desenhar em branco no feltro. Todos na sala

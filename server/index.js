@@ -12,6 +12,9 @@ const { attachSocketServer } = require('./net/socketServer');
 const { RoomManager } = require('./rooms/RoomManager');
 const { Accounts } = require('./accounts/Accounts');
 const { accountRoutes } = require('./accounts/routes');
+const { log } = require('./log');
+
+const STARTED_AT = Date.now();
 
 const DIST_DIR = path.join(__dirname, '..', 'dist');
 
@@ -26,7 +29,14 @@ function createServer({ managerOptions = {}, distDir = DIST_DIR, store = null } 
   app.use('/api', accountRoutes(accounts, { roomsOf: (userId) => manager.roomsOf(userId) }));
 
   app.get('/health', (_req, res) => {
-    res.json({ ok: true, rooms: manager.rooms.size });
+    // Continua 200 com o banco fora do ar: o modo Casual segue funcionando. O campo db diz como ele esta.
+    res.json({
+      ok: true,
+      rooms: manager.rooms.size,
+      online: manager.onlineCount(),
+      db: store ? (store.ready ? 'up' : 'down') : 'off',
+      uptimeS: Math.round((Date.now() - STARTED_AT) / 1000),
+    });
   });
 
   const hasClient = fs.existsSync(path.join(distDir, 'index.html'));
@@ -76,10 +86,10 @@ function openStore(env = process.env) {
   }
   if (env.MEMORY_DB === '1' && env.NODE_ENV !== 'production') {
     const { MemoryStore } = require('./db/memoryStore');
-    console.log('[banco] em memoria, so para desenvolvimento: as contas somem quando o servidor parar');
+    log.warn('db.memory', { note: 'so para desenvolvimento: as contas somem quando o servidor parar' });
     return new MemoryStore();
   }
-  console.log('[banco] MONGODB_URI nao definida: sem contas, so o modo Casual');
+  log.warn('db.off', { note: 'MONGODB_URI nao definida: sem contas, so o modo Casual' });
   return null;
 }
 
@@ -89,14 +99,16 @@ if (require.main === module) {
   const server = createServer({ store });
   if (store) store.connect();
   server.listen(port).then((actual) => {
-    console.log(`Poker da Galera rodando em http://localhost:${actual}`);
+    log.info('server.started', { port: actual, db: store ? 'configured' : 'off', node: process.version });
   });
-  const shutdown = () => {
+  const shutdown = (signal) => {
+    log.info('server.stopping', { signal, rooms: server.manager.rooms.size, online: server.manager.onlineCount() });
     setTimeout(() => process.exit(1), 8000).unref(); // banco sem resposta nao pode travar o encerramento
     server.close().then(() => process.exit(0));
   };
-  process.on('SIGTERM', shutdown);
-  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('unhandledRejection', (error) => log.error('server.unhandled_rejection', error));
 }
 
 module.exports = { createServer };

@@ -33,3 +33,23 @@ Feito em 2026-12-16 no endereço publicado, https://poker-da-galera.onrender.com
 - Edge, Firefox e Safari.
 - Duas pessoas em redes diferentes: os dois jogadores do teste saíram do mesmo computador.
 - Primeiro acesso depois de o serviço dormir.
+
+## Segunda publicação — 2026-12-17, commit `6daf2a7`
+
+Feito no site publicado, com duas contas de teste apagadas no fim (contas, sessões e sala). **Todos os passos passaram.**
+
+| Passo | Resultado |
+|---|---|
+| `/health` 10 vezes | 10 de 10 responderam 200 |
+| `/api/me` diz que as contas estão ligadas | sim |
+| Criar duas contas | passou; cookie `Secure` e `HttpOnly` |
+| Senha errada / login com outra caixa de letras | 401 / 200 |
+| Enviar foto e abrir o endereço dela | 200, `image/png` |
+| Trocar para Ranqueada; bot recusado; convidado só assiste | passou (`NO_BOTS`, `NEED_ACCOUNT`) |
+| Começar: cada conta com -$1,000 na reserva | passou |
+| Cartas de um jogador não chegam ao outro | passou |
+| Mão completa, todos saem e a sala continua guardada | passou; ranking 10 e -10, soma 0 |
+| Casual com convidado e bot | passou |
+| Página inicial no Chrome | abre com as abas Convidado, Entrar e Criar conta; nenhum erro no console |
+
+Não testado: foto e partida em celular de verdade, outros navegadores, o site acordando depois de dormir.

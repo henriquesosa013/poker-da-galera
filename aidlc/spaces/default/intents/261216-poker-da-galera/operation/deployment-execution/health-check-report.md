@@ -20,3 +20,17 @@ distância até o servidor.
 - É uma amostra pequena, com o serviço acordado e quase sem uso. Não é medida de disponibilidade.
 - O teste de carga (5 salas com 8 jogadores) foi feito só localmente, não no plano Free do Render.
 - O Render usa o mesmo `/health` para decidir se uma versão nova pode receber tráfego.
+
+## Segunda publicação — 2026-12-17
+
+| Medida | Valor |
+|---|---|
+| `/health` | 10 de 10 respostas 200, de 201 a 751 ms |
+| Jogada até a confirmação | 192 ms |
+| Criar conta | 1,7 a 2,0 s |
+| Entrar na conta | 1,4 s |
+| Banco | conectado; contas, sessões e salas gravadas e lidas |
+
+Criar conta e entrar são lentos de propósito: o servidor gratuito tem pouco processador, e o cálculo que protege a
+senha é pesado. Não afeta o jogo, só esses dois momentos. `/health` não depende do banco, então ele fica no ar mesmo
+com o banco fora.

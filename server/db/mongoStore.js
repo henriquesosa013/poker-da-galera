@@ -7,6 +7,13 @@
 const mongoose = require('mongoose');
 const { defineModels } = require('./models');
 const { DuplicateError, UnavailableError } = require('./errors');
+const { log: serverLog } = require('../log');
+
+/** Mensagens do banco no formato do registro do servidor (sem o endereco, que leva a senha). */
+const defaultLog = {
+  log: () => serverLog.info('db.connected'),
+  error: (...parts) => serverLog.error('db.error', parts.slice(1).join(' ') || parts[0]),
+};
 
 const CONNECT_OPTIONS = {
   bufferCommands: false, // sem banco, falha na hora em vez de ficar esperando
@@ -29,7 +36,7 @@ function toUser(doc) {
 }
 
 class MongoStore {
-  constructor(uri, { dbName = 'poker_da_galera', log = console } = {}) {
+  constructor(uri, { dbName = 'poker_da_galera', log = defaultLog } = {}) {
     this.uri = uri;
     this.dbName = dbName; // banco proprio, separado de outros projetos no mesmo cluster
     this.log = log;

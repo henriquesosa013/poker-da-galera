@@ -42,3 +42,25 @@ vale o `rollback-runbook.md`.
 - Todo push na `main` publica sozinho e **derruba as partidas em andamento**.
 - No plano Free o serviço dorme quando fica parado. O Render avisa que o primeiro acesso depois disso pode
   demorar 50 segundos ou mais.
+
+## Segunda publicação — 2026-12-17
+
+| Item | Valor |
+|---|---|
+| Resultado | **no ar** |
+| Versão | commit `6daf2a7` (contas, Ranqueada, reserva por sala, salas guardadas, foto) |
+| Duração | 31,5 s, publicação automática pelo push |
+| Banco | MongoDB Atlas, projeto "Poker da Galera", cluster gratuito `poker` (Oregon), banco `poker_da_galera` |
+| Como voltar | Render, Events: Rollback para `9db39e5`. Os dados do banco ficam intactos |
+
+Antes do push:
+
+1. Projeto e cluster gratuito criados no Atlas, a pedido da pessoa; o cluster PROJETOS não foi tocado.
+2. Lista de IPs do Atlas: o IP da pessoa e as duas faixas de saída do Render (74.220.48.0/24 e 74.220.56.0/24),
+   sem `0.0.0.0/0`. Conferido na página depois da mudança.
+3. Usuário do banco trocado de administrador para leitura e escrita em qualquer banco do cluster.
+4. `MONGODB_URI` posta no painel do Render pela própria pessoa.
+5. 133 testes, build e 2 testes no banco real passando; nenhum segredo nos arquivos enviados.
+
+Incidente de segurança, sem dano conhecido: a senha que o Atlas gerou sozinho para o usuário do banco apareceu na
+conversa por uma falha do filtro de tela, com o cluster ainda vazio. Foi pedido à pessoa que gerasse uma senha nova; isso não foi conferido aqui.

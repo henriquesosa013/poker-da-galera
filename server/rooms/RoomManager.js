@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const { Room, RoomError } = require('./Room');
 const { publicUser } = require('../accounts/Accounts');
 const { DuplicateError, UnavailableError } = require('../db/errors');
+const { log } = require('../log');
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sem 0, O, 1, I para evitar confusao
 const CODE_LENGTH = 6;
@@ -65,6 +66,7 @@ class RoomSaver {
         }
         this.saved = key;
       } catch (error) {
+        log.warn('room.save_failed', { room: this.code, retryInMs: this.retryMs });
         this._retry = setTimeout(() => this.flush().catch(() => {}), this.retryMs);
         if (this._retry.unref) this._retry.unref();
         throw error;
@@ -108,6 +110,8 @@ class RoomManager {
     const room = new Room({ code, now: this.now, ...this.roomOptions });
     const member = room.join(profile);
     this.rooms.set(code, room);
+    this._watch(room);
+    log.info('room.created', { room: code, rooms: this.rooms.size });
     return { room, member };
   }
 
@@ -161,9 +165,35 @@ class RoomManager {
     room.restore({ ...saved, players: saved.players.map((p) => ({ ...p, user: publicUser(p.user) })) });
     room.emptySince = this.now();
     this._keep(room, saved.epoch);
+    this._watch(room);
+    log.info('room.reopened', { room: code, accounts: saved.players.length, rooms: this.rooms.size + 1 });
     room.saver.save(room.record()); // renova os 15 dias e junta a reserva com as fichas que estavam na mesa
     this.rooms.set(code, room);
     return room;
+  }
+
+  /** Registra o que acontece na sala: so codigos e contagens, nunca nomes ou cartas. */
+  _watch(room) {
+    room.on('events', (events) => {
+      for (const e of events) {
+        const base = { room: room.code, mode: room.mode };
+        if (e.type === 'handEnded') log.info('hand.ended', { ...base, hand: e.handNumber, players: room.game.players.length });
+        else if (e.type === 'gameStarted') log.info('game.started', { ...base, players: room.game.players.length });
+        else if (e.type === 'gameEnded') log.info('game.ended', base);
+        else if (e.type === 'memberJoined') log.info('member.joined', { ...base, role: e.role, online: room.connectedHumanCount() });
+        else if (e.type === 'memberLeft') log.info('member.left', { ...base, kicked: e.kicked || undefined, online: room.connectedHumanCount() });
+        else if (e.type === 'memberDisconnected') log.info('member.disconnected', { ...base, online: room.connectedHumanCount() });
+        else if (e.type === 'memberReconnected') log.info('member.reconnected', { ...base, online: room.connectedHumanCount() });
+        else if (e.type === 'modeChanged') log.info('room.mode', base);
+      }
+    });
+  }
+
+  /** Quantas pessoas estao conectadas em todas as salas. */
+  onlineCount() {
+    let total = 0;
+    for (const room of this.rooms.values()) total += room.connectedHumanCount();
+    return total;
   }
 
   _keep(room, epoch) {
@@ -174,7 +204,7 @@ class RoomManager {
       now: this.now,
       retryMs: this.saveRetryMs,
       onLost: () => {
-        console.error('[sala]', room.code, 'assumida por outro servidor; fechada aqui');
+        log.warn('room.taken_over', { room: room.code });
         if (this.rooms.get(room.code) === room) this.destroy(room.code);
       },
     });
@@ -256,6 +286,7 @@ class RoomManager {
     const { saver } = room;
     room.destroy();
     this.rooms.delete(code);
+    log.info('room.closed', { room: code, mode: room.mode, rooms: this.rooms.size });
     if (saver && saver.dirty) {
       this._closing.set(code, saver);
       saver.flush().catch(() => {});

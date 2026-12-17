@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const { DuplicateError, UnavailableError } = require('../db/errors');
 const { Limiter } = require('./limiter');
 const { hashPassword, verifyPassword } = require('./passwords');
+const { log } = require('../log');
 
 const AVATAR_COUNT = 12;
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -84,11 +85,16 @@ class Accounts {
     }
     checkNewPassword(password);
     cleanAvatar(avatar);
-    if (this.signups.blocked(ip)) throw new AccountError(429, 'TOO_MANY', 'Muitas contas criadas daqui. Tente de novo mais tarde.');
+    if (this.signups.blocked(ip)) {
+      log.warn('account.signup_limited');
+      throw new AccountError(429, 'TOO_MANY', 'Muitas contas criadas daqui. Tente de novo mais tarde.');
+    }
     this.signups.hit(ip);
     const passwordHash = await hashPassword(password);
     try {
-      return await this._openSession(await store.createUser({ username: name, usernameKey: name.toLowerCase(), passwordHash, avatar }));
+      const opened = await this._openSession(await store.createUser({ username: name, usernameKey: name.toLowerCase(), passwordHash, avatar }));
+      log.info('account.created');
+      return opened;
     } catch (error) {
       if (error instanceof DuplicateError) throw new AccountError(409, 'USERNAME_TAKEN', 'Esse nome de usuário já existe. Escolha outro.');
       throw error;
@@ -100,6 +106,7 @@ class Accounts {
     const key = typeof username === 'string' ? username.trim().toLowerCase().slice(0, 64) : '';
     const secret = typeof password === 'string' ? password.slice(0, 128) : '';
     if (this.failures.blocked(key) || this.ipFailures.blocked(ip)) {
+      log.warn('login.refused', { reason: 'too_many' });
       throw new AccountError(429, 'TOO_MANY', 'Muitas tentativas erradas. Espere 15 minutos e tente de novo.');
     }
     // Conta antes de conferir: pedidos simultaneos nao passam do limite.
@@ -109,8 +116,12 @@ class Accounts {
     // Sem conta, confere contra um hash qualquer: o tempo de resposta nao revela se o usuario existe.
     if (!this._dummy) this._dummy = await hashPassword(crypto.randomBytes(16).toString('hex'));
     const ok = await verifyPassword(secret, user ? user.passwordHash : this._dummy);
-    if (!user || !ok) throw new AccountError(401, 'BAD_LOGIN', 'Usuário ou senha incorretos.');
+    if (!user || !ok) {
+      log.info('login.refused', { reason: 'bad_credentials' });
+      throw new AccountError(401, 'BAD_LOGIN', 'Usuário ou senha incorretos.');
+    }
     this.failures.clear(key);
+    log.info('login.ok');
     return this._openSession(user);
   }
 

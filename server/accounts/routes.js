@@ -4,6 +4,7 @@
 const express = require('express');
 const { AccountError, SESSION_MS, MAX_PHOTO_BYTES } = require('./Accounts');
 const { UnavailableError } = require('../db/errors');
+const { log } = require('../log');
 
 const COOKIE = 'pdg_session';
 
@@ -88,6 +89,7 @@ function accountRoutes(accounts, { roomsOf = async () => [] } = {}) {
 
   // eslint-disable-next-line no-unused-vars
   router.use((error, _req, res, _next) => {
+    if (error instanceof UnavailableError) log.warn('db.unavailable', { path: _req.path });
     let { status, code, message } = error;
     if (error.type === 'entity.too.large') {
       [status, code, message] = [413, 'TOO_BIG', 'O arquivo é grande demais.'];
@@ -95,7 +97,7 @@ function accountRoutes(accounts, { roomsOf = async () => [] } = {}) {
       if (status >= 400 && status < 500) {
         [code, message] = ['BAD_REQUEST', 'Pedido inválido.'];
       } else {
-        console.error('[contas]', error);
+        log.error('http.error', error, { path: _req.path });
         [status, code, message] = [500, 'INTERNAL', 'Algo deu errado no servidor.'];
       }
     }
