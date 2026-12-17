@@ -12,11 +12,13 @@ const crypto = require('crypto');
 const { EventEmitter } = require('events');
 const { PokerGame, GameError, DEFAULT_SETTINGS, MAX_SEATS, BETTING_PHASES } = require('../engine/PokerGame');
 const { Drawing } = require('./Drawing');
+const { Ledger, BUY_IN } = require('./Ledger');
 const { decide, botDelay, BOT_NAMES } = require('../engine/botAI');
 
 const MAX_SPECTATORS = 17;
 const AVATAR_COUNT = 12;
 const EMOJIS = ['😀', '😂', '😎', '😭', '😡', '👍', '👏', '🔥', '🎉', '🤔', '😱', '💰'];
+const RANKED_RULES = { startingChips: BUY_IN, allowRebuy: true }; // fixas na Ranqueada
 const PRE_ACTIONS = ['check', 'checkfold', 'callany'];
 
 const DEFAULT_PACING = {
@@ -85,6 +87,7 @@ class Room extends EventEmitter {
     this.members = new Map(); // id -> membro
     this.hostId = null;
     this.preActions = new Map(); // id -> 'check' | 'checkfold' | 'callany'
+    this.rebuyQueue = new Set(); // quem pediu para recomecar durante a mao dos outros
     this._timer = null;
     this._blindTimer = null;
     this._botCount = 0;
@@ -92,28 +95,43 @@ class Room extends EventEmitter {
     this.drawing = new Drawing();
     this.destroyed = false;
     this.createdAt = now();
+    this.emptySince = null; // desde quando nao ha ninguem conectado
+    this.mode = 'CASUAL'; // CASUAL | RANKED
+    this.ledger = null; // reserva da sala, so na Ranqueada
+    this.ownerId = null; // conta que criou a Ranqueada
+    this.started = false; // ja teve uma Ranqueada: nao volta a Casual
+  }
+
+  get ranked() {
+    return this.mode === 'RANKED';
   }
 
   // ------------------------------------------------------------------ membros
 
   /** Entra na sala. Devolve o membro (com o token privado de reconexao). */
-  join({ name, avatar }, { spectate = false } = {}) {
+  join({ name, avatar, user = null }, { spectate = false } = {}) {
+    // Na Ranqueada cada conta tem um lugar so: entrar de novo retoma o mesmo.
+    const mine = this.ranked && user && this._memberOf(user.id);
+    if (mine) return this._reconnect(mine, user);
     const humans = [...this.members.values()].filter((m) => !m.isBot);
     if (humans.length >= MAX_SEATS + MAX_SPECTATORS) throw new RoomError('ROOM_FULL', 'A sala esta cheia');
     const member = {
       id: `p_${crypto.randomBytes(5).toString('hex')}`,
       token: crypto.randomBytes(16).toString('hex'),
-      name: cleanName(name),
-      avatar: cleanAvatar(avatar),
+      name: user ? user.username : cleanName(name),
+      avatar: user ? user.avatar : cleanAvatar(avatar),
+      user, // conta de quem entrou, ou null para convidado
       isBot: false,
       difficulty: null,
       connected: true,
       role: 'spectator',
     };
     this.members.set(member.id, member);
-    if (!this.hostId) this.hostId = member.id;
+    this.emptySince = null;
+    if (this.ledger && user) this.ledger.refreshUser(user);
+    this._updateHost();
     const seatsFree = this._seatedCount() < MAX_SEATS;
-    if (!spectate && seatsFree && this.status === 'lobby') this._seat(member);
+    if (!spectate && seatsFree && this.status === 'lobby' && (!this.ranked || user)) this._seat(member);
     this._emitEvent({ type: 'memberJoined', id: member.id, name: member.name, role: member.role });
     this._changed();
     return member;
@@ -123,10 +141,41 @@ class Room extends EventEmitter {
   rejoin(token) {
     const member = [...this.members.values()].find((m) => !m.isBot && m.token === token);
     if (!member) throw new RoomError('NO_SESSION', 'Sessao nao encontrada nesta sala');
+    return this._reconnect(member, member.user);
+  }
+
+  _reconnect(member, user) {
     member.connected = true;
+    member.user = user;
+    this.emptySince = null;
+    if (this.ledger && user) this.ledger.refreshUser(user);
     this._emitEvent({ type: 'memberReconnected', id: member.id });
+    this._updateHost();
     this._changed();
     return member;
+  }
+
+  _memberOf(userId) {
+    return [...this.members.values()].find((m) => m.user && m.user.id === userId) || null;
+  }
+
+  /**
+   * Casual: o host e quem criou; se sair, o proximo humano. Ranqueada: quem criou a Ranqueada, sempre que
+   * estiver na sala; sem essa pessoa, a primeira com conta.
+   */
+  _updateHost() {
+    const people = [...this.members.values()].filter((m) => !m.isBot);
+    const current = this.members.get(this.hostId);
+    let next = current || people[0];
+    if (this.ranked) {
+      const owner = current && current.user && current.user.id === this.ownerId ? current : this._memberOf(this.ownerId);
+      next = owner || (current && current.user ? current : people.find((m) => m.user));
+    }
+    const nextId = next ? next.id : null;
+    if (nextId === this.hostId) return;
+    const first = this.hostId === null;
+    this.hostId = nextId;
+    if (nextId && !first) this._emitEvent({ type: 'hostChanged', id: nextId });
   }
 
   setConnected(memberId, connected) {
@@ -134,6 +183,7 @@ class Room extends EventEmitter {
     if (!member || member.isBot) return;
     if (member.connected === connected) return;
     member.connected = connected;
+    this.emptySince = this.connectedHumanCount() === 0 ? this.now() : null;
     this._emitEvent({ type: connected ? 'memberReconnected' : 'memberDisconnected', id: memberId });
     this._changed();
   }
@@ -151,34 +201,55 @@ class Room extends EventEmitter {
   leave(memberId, { kicked = false } = {}) {
     const member = this.members.get(memberId);
     if (!member) return;
-    if (member.role === 'player') this.game.removePlayer(memberId);
+    if (member.role === 'player') this._standUp(member);
     this.members.delete(memberId);
     this.preActions.delete(memberId);
     this._emitEvent({ type: 'memberLeft', id: memberId, kicked });
-    if (this.hostId === memberId) {
-      const next = [...this.members.values()].find((m) => !m.isBot);
-      this.hostId = next ? next.id : null;
-      if (next) this._emitEvent({ type: 'hostChanged', id: next.id });
+    this._updateHost();
+    if (this.connectedHumanCount() === 0) this.emptySince = this.now();
+    this._afterSeatChange();
+  }
+
+  /** Levanta da mesa. No meio de uma mao e um fold: o que ja apostou fica, e o resto volta quando ela acabar. */
+  _standUp(member) {
+    this.rebuyQueue.delete(member.id);
+    const seat = this.game.getPlayer(member.id);
+    // Quem sai sem escolher esconde as cartas; senao a mao nao terminaria e o resultado dela se perderia.
+    if (this.game.phase === 'showdown' && this.game.pendingReveal.includes(member.id)) this.game.showOrMuck(member.id, false);
+    this.game.removePlayer(member.id);
+    if (this.ledger && seat && !seat.leaving) this.ledger.close(member.id, seat.chips);
+  }
+
+  /** Alguem levantou: se havia partida, a mesa anda na hora (a vez pode ter passado). */
+  _afterSeatChange() {
+    if (this.status === 'playing') this._afterEngineChange();
+    else {
+      this._syncLedger();
+      this._changed();
     }
-    this._changed();
   }
 
   /** Assiste sem jogar: levanta da mesa (se estava sentado). */
   spectate(memberId) {
     const member = this._member(memberId);
     if (member.role !== 'player') return;
-    this.game.removePlayer(memberId);
+    this._standUp(member);
     member.role = 'spectator';
     this.preActions.delete(memberId);
-    this._changed();
+    this._afterSeatChange();
   }
 
   /** JOIN TABLE: espectador senta numa cadeira livre. */
   sitDown(memberId) {
     const member = this._member(memberId);
     if (member.role === 'player') return;
+    if (this.ranked && !member.user) throw new RoomError('NEED_ACCOUNT', 'Na Ranqueada só joga quem tem conta. Crie a sua na tela inicial!');
+    if (this.ranked && [...this.members.values()].some((m) => m.role === 'player' && m.user && m.user.id === member.user.id)) {
+      throw new RoomError('ALREADY_SEATED', 'Sua conta já está sentada nesta mesa');
+    }
     if (this._seatedCount() >= MAX_SEATS) throw new RoomError('TABLE_FULL', 'Nao ha lugar livre na mesa');
     this._seat(member);
+    if (this.ledger && this.status === 'playing') this.ledger.open(member.id, member.user);
     this._emitEvent({ type: 'memberSeated', id: member.id });
     this._changed();
     if (this.status === 'playing') this._kickstartIfWaiting();
@@ -193,13 +264,65 @@ class Room extends EventEmitter {
   updateSettings(memberId, patch) {
     this._requireHost(memberId);
     if (this.status !== 'lobby') throw new RoomError('GAME_STARTED', 'As configuracoes so mudam antes de comecar');
-    this.settings = cleanSettings(this.settings, patch || {});
+    this.settings = cleanSettings(this.settings, { ...(patch || {}), ...(this.ranked ? RANKED_RULES : {}) });
     this.game.updateSettings(this.settings);
     this._changed();
   }
 
+  /** Confere se o host pode trocar o modo agora (a sala e gravada no banco entre a conferencia e a troca). */
+  checkMode(memberId, mode) {
+    this._requireHost(memberId);
+    if (!['CASUAL', 'RANKED'].includes(mode)) throw new RoomError('BAD_MODE', 'Modo inválido');
+    if (this.status !== 'lobby') throw new RoomError('GAME_STARTED', 'O modo só muda antes de começar');
+    if (mode === 'CASUAL' && this.started) throw new RoomError('RANKED_LOCKED', 'Esta sala já tem reserva guardada e continua Ranqueada');
+    if (mode === 'RANKED' && !this._member(memberId).user) throw new RoomError('NEED_ACCOUNT', 'Para criar uma Ranqueada, entre na sua conta');
+  }
+
+  setMode(memberId, mode) {
+    this.checkMode(memberId, mode);
+    if (mode === this.mode) return;
+    this.mode = mode;
+    if (mode === 'CASUAL') {
+      this.ledger = null;
+      this.ownerId = null;
+    } else {
+      this.ownerId = this._member(memberId).user.id;
+      this.ledger = new Ledger();
+      this.settings = cleanSettings(this.settings, { ...RANKED_RULES, bigBlind: Math.min(this.settings.bigBlind, BUY_IN / 5) });
+      this.game.updateSettings(this.settings);
+      const seen = new Set();
+      for (const m of [...this.members.values()]) {
+        if (m.isBot) {
+          this.leave(m.id);
+        } else if (m.role === 'player') {
+          if (!m.user || seen.has(m.user.id)) this.spectate(m.id); // convidado ou a mesma conta em duas abas
+          else seen.add(m.user.id);
+        }
+      }
+    }
+    this._emitEvent({ type: 'modeChanged', mode });
+    this._changed();
+  }
+
+  /** Reabre uma sala guardada: volta ao lobby, com a reserva de cada pessoa. */
+  restore({ ownerId, settings, started, players }) {
+    this.mode = 'RANKED';
+    this.ownerId = ownerId;
+    this.started = started;
+    this.settings = cleanSettings({ ...DEFAULT_SETTINGS, ...settings }, RANKED_RULES);
+    this.game.updateSettings(this.settings);
+    this.ledger = new Ledger(players);
+  }
+
+  /** O que vai para o banco. So e coerente entre duas maos (ver _syncLedger). */
+  record() {
+    const chipsOf = (seatId) => (this.game.getPlayer(seatId) || { chips: 0 }).chips;
+    return { settings: { ...this.settings }, started: this.started, players: this.ledger.snapshot(chipsOf) };
+  }
+
   addBot(memberId, difficulty = 'medium') {
     this._requireHost(memberId);
+    if (this.ranked) throw new RoomError('NO_BOTS', 'A Ranqueada não aceita bots');
     if (this._seatedCount() >= MAX_SEATS) throw new RoomError('TABLE_FULL', 'Nao ha lugar livre na mesa');
     if (!['easy', 'medium', 'hard'].includes(difficulty)) throw new RoomError('BAD_DIFFICULTY', 'Dificuldade invalida');
     const usedNames = new Set([...this.members.values()].map((m) => m.name));
@@ -211,6 +334,7 @@ class Room extends EventEmitter {
     const bot = {
       id: `bot_${this._botCount}_${crypto.randomBytes(2).toString('hex')}`,
       token: null,
+      user: null,
       name,
       avatar,
       isBot: true,
@@ -241,6 +365,10 @@ class Room extends EventEmitter {
     if (seated.length < 2) throw new RoomError('NOT_ENOUGH_PLAYERS', 'Sao necessarios pelo menos 2 jogadores');
     this.game.updateSettings(this.settings);
     this.status = 'playing';
+    if (this.ledger) {
+      this.started = true;
+      for (const m of seated) this.ledger.open(m.id, m.user);
+    }
     this._emitEvent({ type: 'gameStarted', drawRound: this.drawing.clear() });
     this._startBlindTimer();
     this._nextHand();
@@ -298,8 +426,22 @@ class Room extends EventEmitter {
   rebuy(memberId) {
     const member = this._member(memberId);
     if (member.role !== 'player') throw new RoomError('NOT_SEATED', 'Voce nao esta sentado');
-    this.game.rebuy(memberId);
-    this._afterEngineChange();
+    const { game } = this;
+    const seat = game.getPlayer(memberId);
+    const handRunning = BETTING_PHASES.includes(game.phase) || game.phase === 'showdown';
+    if (handRunning && seat && seat.chips === 0 && !seat.inHand && this.settings.allowRebuy) {
+      this.rebuyQueue.add(memberId); // vale quando esta mao acabar
+      this._changed();
+      return;
+    }
+    this._doRebuy(memberId);
+    if (this._pendingOutcome === 'waitingRebuy') this._nextHand(); // a mesa so esperava por isso
+    else this._afterEngineChange();
+  }
+
+  _doRebuy(memberId) {
+    this.game.rebuy(memberId); // recusa se ainda ha fichas ou se a mao esta em andamento
+    if (this.ledger) this.ledger.rebuy(memberId);
   }
 
   /** Lapis: acrescenta pontos a um traco e avisa a sala ('draw'). So para quem esta sentado. */
@@ -334,7 +476,9 @@ class Room extends EventEmitter {
       room: {
         code: this.code,
         status: this.status,
-        mode: 'CASUAL',
+        mode: this.mode,
+        modeLocked: this.started,
+        buyIn: this.ranked ? BUY_IN : null,
         hostId: this.hostId,
         settings: { ...this.settings },
       },
@@ -344,12 +488,19 @@ class Room extends EventEmitter {
             role: member.role,
             isHost: member.id === this.hostId,
             preAction: this.preActions.get(member.id) || null,
+            rebuyQueued: this.rebuyQueue.has(member.id),
+            hasAccount: Boolean(member.user),
+            reserve: this.ledger && member.user ? this.ledger.reserveOf(member.user.id) : null,
           }
+        : null,
+      ranking: this.ledger
+        ? this.ledger.ranking().map(({ userId, ...row }) => ({ ...row, isMe: Boolean(member && member.user && member.user.id === userId) }))
         : null,
       members: [...this.members.values()].map((m) => ({
         id: m.id,
         name: m.name,
         avatar: m.avatar,
+        photo: m.user ? m.user.photo : null,
         isBot: m.isBot,
         difficulty: m.difficulty,
         connected: m.connected,
@@ -370,6 +521,11 @@ class Room extends EventEmitter {
 
   _nextHand({ final = false } = {}) {
     if (this.destroyed || this.status !== 'playing') return;
+    for (const id of this.rebuyQueue) {
+      const seat = this.game.getPlayer(id);
+      if (seat && !seat.leaving && seat.chips === 0) this._doRebuy(id);
+    }
+    this.rebuyQueue.clear();
     const outcome = this.game.nextHand({ final });
     this.preActions.clear();
     if (outcome.status === 'gameOver') this.status = 'gameOver';
@@ -388,9 +544,25 @@ class Room extends EventEmitter {
     const events = this.game.drainEvents();
     // A mao acabou: a mesa e limpa. O numero da rodada diz aos clientes quais tracos apagar.
     for (const event of events) if (event.type === 'handEnded') event.drawRound = this.drawing.clear();
+    this._syncLedger();
     if (events.length) this.emit('events', events);
     this.emit('update');
     this._schedule();
+  }
+
+  /**
+   * Entre duas maos: devolve as fichas de quem saiu durante a mao (ou de todos, no fim da partida) e avisa
+   * que ha um estado coerente para gravar. Durante a mao nada e gravado, porque parte das fichas esta no
+   * pote: se o servidor cair, vale o fim da ultima mao.
+   */
+  _syncLedger() {
+    if (!this.ledger) return;
+    const { phase } = this.game;
+    if (BETTING_PHASES.includes(phase) || phase === 'showdown') return;
+    for (const p of this.game.players) {
+      if (p.leaving || this.status === 'gameOver') this.ledger.close(p.id, p.chips);
+    }
+    this.emit('ledger');
   }
 
   _clearTimer() {
@@ -544,4 +716,4 @@ class Room extends EventEmitter {
   }
 }
 
-module.exports = { Room, RoomError, EMOJIS, AVATAR_COUNT, MAX_SPECTATORS };
+module.exports = { Room, RoomError, cleanName, EMOJIS, AVATAR_COUNT, MAX_SPECTATORS };

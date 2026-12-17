@@ -8,17 +8,19 @@
   },
   "scripts": {
     "dev": "concurrently -n server,client -c magenta,cyan \"npm:dev:server\" \"npm:dev:client\"",
-    "dev:server": "node --watch server/index.js",
+    "dev:server": "node --watch --env-file-if-exists=.env server/index.js",
     "dev:client": "vite",
     "build": "vite build",
-    "start": "node server/index.js",
-    "test": "jest --runInBand"
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "test": "jest --runInBand",
+    "test:banco": "node --env-file-if-exists=.env server/tests/runMongoTest.js"
   },
   "dependencies": {
     "express": "^5.3.0",
     "framer-motion": "^15.0.3",
     "gsap": "^3.15.1",
     "howler": "^2.2.4",
+    "mongoose": "^9.13.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "socket.io": "^4.8.4"

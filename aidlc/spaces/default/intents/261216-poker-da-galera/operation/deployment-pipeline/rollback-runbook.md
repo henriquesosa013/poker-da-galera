@@ -31,8 +31,24 @@ também tinha o defeito.
 
 ## Efeito do rollback sobre quem joga
 
-Reverter também reinicia o servidor: **todas as salas e mãos em andamento somem**. Avise os amigos antes,
+Reverter também reinicia o servidor: **salas Casuais e mãos em andamento somem**. Avise os amigos antes,
 se possível, e peça que criem uma sala nova.
+
+## Esta publicação: voltar para a versão sem contas
+
+Voltar para a versão anterior (commit `9db39e5`) é seguro: ela não conhece o banco e o ignora. Contas, fotos e salas
+Ranqueadas continuam guardadas e reaparecem quando a versão nova voltar, menos as salas que passarem de 15 dias sem
+ninguém entrar nesse meio tempo.
+
+## Se só as contas pararem de funcionar
+
+O Casual continua no ar, então não é preciso reverter. Confira, nesta ordem:
+
+1. Logs do Render: linhas começando com `[banco]`.
+2. Atlas: cluster pausado (ele pausa sozinho depois de muito tempo sem uso) ou faixa de IP fora da lista.
+3. Render: `MONGODB_URI` com a senha atual.
+
+Se a senha do banco vazar: troque no Atlas, atualize `MONGODB_URI` no Render e no `.env`.
 
 ## Como confirmar que deu certo
 
@@ -48,5 +64,5 @@ se possível, e peça que criem uma sala nova.
 
 ## Pontos que este runbook não cobre
 
-- Banco de dados: não existe, então não há dados a restaurar.
+- Restaurar dados do banco: o cluster gratuito está com backup desligado. Reverter o código não mexe nos dados.
 - O rollback pelo painel não foi ensaiado ainda: faça um teste uma vez, com o jogo vazio, para conhecer os botões.

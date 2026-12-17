@@ -23,3 +23,38 @@ B. Enviar tudo, inclusive `referencias-poker/`
 X. Other (please specify)
 
 [Answer]: A. Deixar `referencias-poker/` de fora
+
+
+## Q3. [Operações] Endereço do repositório
+Qual é o endereço do repositório vazio que você criou no GitHub? (por exemplo `https://github.com/usuario/poker-da-galera.git`)
+
+[Answer]: https://github.com/henriquesosa013/poker-da-galera.git (a pessoa informou que a conta do GitHub já estava conectada; repositório privado criado pelo navegador dela)
+
+---
+
+# Segunda publicação: contas, Ranqueada e fotos (2026-12-17)
+
+Já conferido antes de perguntar: 133 testes e build passando, 2 testes no MongoDB de verdade, nenhum segredo nos
+arquivos. O serviço no Render sai pelas faixas 74.220.48.0/24 e 74.220.56.0/24.
+
+## Q4. [Operações] Publicar agora?
+O push na `main` publica sozinho e derruba as partidas em andamento.
+
+A. Sim: commit e push depois que `MONGODB_URI` estiver no Render
+B. Só o commit, sem push
+C. Ainda não
+X. Other (please specify)
+
+[Answer]: A. Sim: commit e push
+
+## Q5. [Segurança] Posso ajustar o acesso no Atlas?
+Liberar as duas faixas do Render na lista de IPs e trocar a permissão do usuário de administrador para leitura e
+escrita. A permissão vale para os bancos desse cluster, que só tem o jogo, para o teste com banco temporário
+continuar funcionando.
+
+A. Sim, as duas mudanças
+B. Só as faixas de IP
+C. Eu mesmo faço
+X. Other (please specify)
+
+[Answer]: A. Sim, as duas mudanças (feitas e conferidas em 2026-12-17)

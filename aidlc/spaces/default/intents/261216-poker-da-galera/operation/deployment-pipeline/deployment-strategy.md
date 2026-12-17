@@ -10,7 +10,7 @@ jogadores, isso seria mais complexidade do que o projeto pede.
 
 | Alternativa | Por que não |
 |---|---|
-| Blue/green com dois serviços | dobra o custo e a manutenção; as salas em memória não migrariam de um serviço para o outro de qualquer jeito |
+| Blue/green com dois serviços | dobra o custo e a manutenção; as partidas em andamento não migrariam de um serviço para o outro de qualquer jeito |
 | Canary | exige tráfego e métricas que o projeto não tem |
 | Deploy manual | você escolheu o automático (Q1 = A) |
 
@@ -18,8 +18,9 @@ jogadores, isso seria mais complexidade do que o projeto pede.
 
 | Situação | Efeito |
 |---|---|
-| Deploy termina com sucesso | o servidor antigo é desligado e **todas as salas e mãos em andamento são perdidas** (ficam só em memória) |
-| Cliente aberto durante o deploy | o Socket.IO reconecta sozinho; como a sala não existe mais, o jogador vê uma mensagem de sala não encontrada e volta à tela inicial |
+| Deploy termina com sucesso | o servidor antigo é desligado; **salas Casuais e mãos em andamento são perdidas**. Salas Ranqueadas ficam, com as reservas do fim da última mão |
+| Cliente aberto durante o deploy | o Socket.IO reconecta sozinho; na Casual, vê uma mensagem de sala não encontrada; na Ranqueada, entra de novo pelo mesmo link |
+| Servidor antigo e novo juntos por instantes | o novo assume a sala guardada e o antigo não consegue mais gravar nela |
 | Build falha | nada muda: o serviço antigo continua no ar |
 | `/health` não responde na versão nova | o Render não troca o tráfego e mantém a versão antiga |
 
@@ -32,6 +33,8 @@ Um ambiente só: produção (Q2 = A). Cada push na `main` vai direto para produ�
 1. Abrir `https://<seu-serviço>.onrender.com/health`: deve mostrar `{"ok":true,"rooms":0}`.
 2. Abrir a página inicial, criar uma sala, adicionar um bot e começar uma mão.
 3. Abrir o link da sala em outra aba e entrar como outro jogador.
+4. Criar uma conta, sair e entrar de novo.
+5. Com duas contas, jogar uma mão Ranqueada e conferir a reserva e o ranking.
 
 Se algum passo falhar, siga o `rollback-runbook.md`.
 
@@ -43,4 +46,5 @@ Se algum passo falhar, siga o `rollback-runbook.md`.
 ## Observações
 
 - Primeiro acesso depois de um período parado no plano gratuito demora alguns segundos (o serviço "acorda").
-- Nenhum banco de dados: não há migração de dados a coordenar em um deploy.
+- Banco: coleções e índices são criados sozinhos na primeira conexão. Não há dados antigos a migrar nesta publicação.
+- `/health` não depende do banco, de propósito: com o banco fora do ar, o Casual continua no ar.

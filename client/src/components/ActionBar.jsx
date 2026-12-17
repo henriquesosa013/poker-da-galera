@@ -37,7 +37,7 @@ function send(event, payload) {
 }
 
 /** Barra inferior: acoes na minha vez, pre-acoes fora dela, ou os botoes de espectador/showdown. */
-export default function ActionBar({ view, myId }) {
+export default function ActionBar({ view, myId, onSit, onRebuy }) {
   const { table, me, room } = view;
   const [raising, setRaising] = useState(false);
   const player = table.players.find((p) => p.id === myId);
@@ -54,9 +54,16 @@ export default function ActionBar({ view, myId }) {
   // Espectador: pode sentar se houver lugar.
   if (me.role === 'spectator') {
     const full = table.players.length >= 8;
+    if (room.mode === 'RANKED' && !me.hasAccount) {
+      return (
+        <div className="action-bar" data-testid="spectator-bar">
+          <div className="bar-note" data-testid="need-account">Esta mesa é Ranqueada: só joga quem tem conta. Saia da sala e crie a sua!</div>
+        </div>
+      );
+    }
     return (
       <div className="action-bar" data-testid="spectator-bar">
-        <GameButton tone="green" testid="join-table" disabled={full} onClick={() => send('room:sitDown')}>
+        <GameButton tone="green" testid="join-table" disabled={full} onClick={onSit}>
           {full ? 'MESA CHEIA' : 'JOIN TABLE'}
         </GameButton>
       </div>
@@ -83,15 +90,19 @@ export default function ActionBar({ view, myId }) {
     );
   }
 
-  if (room.status === 'playing' && player.chips === 0 && !player.inHand) {
+  if (room.status === 'playing' && player.chips === 0 && (!player.inHand || table.phase === 'handOver')) {
+    // Logo depois da mao, espera a animacao do pote antes de oferecer o recomeco.
+    const delay = table.phase === 'handOver' && player.inHand ? 3 : 0;
     return (
-      <div className="action-bar">
-        {room.settings.allowRebuy ? (
-          <GameButton tone="gold" testid="rebuy" onClick={() => send('player:rebuy')}>REBUY {formatMoney(room.settings.startingChips)}</GameButton>
+      <motion.div className="action-bar" key="rebuy" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay }}>
+        {me.rebuyQueued ? (
+          <div className="bar-note" data-testid="rebuy-queued">Você volta na próxima mão com {formatMoney(room.settings.startingChips)}</div>
+        ) : room.settings.allowRebuy ? (
+          <GameButton tone="gold" testid="rebuy" onClick={onRebuy}>REBUY {formatMoney(room.settings.startingChips)}</GameButton>
         ) : (
           <div className="bar-note">Voce ficou sem fichas. Agora e so torcer!</div>
         )}
-      </div>
+      </motion.div>
     );
   }
 

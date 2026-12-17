@@ -48,6 +48,7 @@ const HOW_TO = [
   'Depois da última rodada de apostas, quem ficou na mão pode mostrar as cartas (SHOW CARDS) ou esconder (FOLD). Ganha a melhor mão de 5 cartas.',
   'O botão de lápis deixa você desenhar no feltro; todo mundo vê, e a mesa é limpa quando a mão termina.',
   'O jogo continua até alguém ficar com todas as fichas da mesa. Veja o ranking das mãos no botão ? do topo.',
+  'No modo Ranqueada, cada entrada tira $1,000 da sua reserva na sala e, ao sair, suas fichas voltam para ela. Veja o ranking no troféu do topo.',
   'O host usa Add Bot para completar a mesa, passa o mouse no avatar de um bot ou jogador e clica no X para remover, e usa Edit Table Settings para mudar as regras.',
 ];
 
@@ -104,7 +105,7 @@ export function SettingsModal({ open, onClose, onLeave }) {
   );
 }
 
-export function TableSettingsModal({ open, onClose, settings }) {
+export function TableSettingsModal({ open, onClose, settings, ranked }) {
   const [form, setForm] = useState(settings);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -137,14 +138,17 @@ export function TableSettingsModal({ open, onClose, settings }) {
 
   return (
     <Modal open={open} onClose={onClose} title="Configurações da mesa" testid="table-settings-modal">
-      {number('startingChips', 'Banco inicial', 100, 10000, ' ($100 a $10.000)')}
-      {number('bigBlind', 'Big blind', 5, 500, ' ($5 a $500; o small blind é a metade)')}
+      {ranked && <p className="muted">Na Ranqueada todos começam com $1,000 e podem recomeçar.</p>}
+      {!ranked && number('startingChips', 'Banco inicial', 100, 10000, ' ($100 a $10.000)')}
+      {number('bigBlind', 'Big blind', 5, ranked ? 200 : 500, ` ($5 a $${ranked ? 200 : 500}; o small blind é a metade)`)}
       {number('turnTime', 'Temporizador', 15, 90, ' (15 a 90 segundos)')}
       {number('blindIncreaseMinutes', 'Dobrar blinds a cada', 0, 60, ' (minutos, 0 = desligado)')}
-      <label className="field check">
-        <input type="checkbox" checked={Boolean(form.allowRebuy)} onChange={(e) => update('allowRebuy', e.target.checked)} data-testid="setting-allowRebuy" />
-        <span>Permitir rebuy</span>
-      </label>
+      {!ranked && (
+        <label className="field check">
+          <input type="checkbox" checked={Boolean(form.allowRebuy)} onChange={(e) => update('allowRebuy', e.target.checked)} data-testid="setting-allowRebuy" />
+          <span>Permitir rebuy</span>
+        </label>
+      )}
       <div className="modal-actions">
         <button type="button" className="gbtn gray" onClick={onClose}>
           Cancelar

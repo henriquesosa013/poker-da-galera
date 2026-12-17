@@ -254,6 +254,10 @@ class Director {
         store.toast(`${this.names.get(e.id) || 'Alguem'} agora e o host`);
         break;
       }
+      case 'modeChanged': {
+        store.toast(e.mode === 'RANKED' ? 'A sala agora é Ranqueada: vale a reserva!' : 'A sala voltou para Casual');
+        break;
+      }
       case 'gameStarted': {
         if (e.drawRound) drawing.clearRound(e.drawRound);
         play('shuffle');

@@ -8,15 +8,28 @@ const { Server } = require('socket.io');
 const { RoomManager } = require('../rooms/RoomManager');
 const { RoomError } = require('../rooms/Room');
 const { GameError } = require('../engine/PokerGame');
+const { UnavailableError } = require('../db/errors');
+const { readToken } = require('../accounts/routes');
 
 const MAX_PAYLOAD_BYTES = 4096;
 const RATE_LIMIT = { windowMs: 1000, max: 40 };
 
-function attachSocketServer(httpServer, { manager = new RoomManager(), corsOrigin = false } = {}) {
+function attachSocketServer(httpServer, { manager = new RoomManager(), accounts = null, corsOrigin = false } = {}) {
   const io = new Server(httpServer, {
     cors: corsOrigin ? { origin: corsOrigin } : undefined,
     maxHttpBufferSize: MAX_PAYLOAD_BYTES,
     serveClient: false,
+  });
+
+  // Quem esta logado chega identificado pelo cookie da conexao. Sem conta (ou sem banco), e convidado.
+  io.use(async (socket, next) => {
+    socket.data.user = null;
+    try {
+      if (accounts) socket.data.user = await accounts.userFromToken(readToken(socket.handshake.headers.cookie));
+    } catch (error) {
+      if (!(error instanceof UnavailableError)) console.error('[socket] conta', error);
+    }
+    next();
   });
 
   const bound = new WeakSet();
@@ -72,6 +85,14 @@ function attachSocketServer(httpServer, { manager = new RoomManager(), corsOrigi
     socket.data.roomCode = room.code;
     socket.data.memberId = member.id;
     socket.join(`room:${room.code}`);
+    const previous = io.sockets.sockets.get(room.sockets.get(member.id));
+    if (previous && previous !== socket) {
+      // O mesmo lugar foi aberto em outra aba ou aparelho: a conexao antiga solta a sala.
+      previous.leave(`room:${room.code}`);
+      previous.data.roomCode = null;
+      previous.data.memberId = null;
+      previous.emit('room:replaced', { message: 'Você abriu esta sala em outro lugar.' });
+    }
     room.sockets.set(member.id, socket.id);
     socket.emit('table:drawing', room.drawing.snapshot());
   }
@@ -107,17 +128,21 @@ function attachSocketServer(httpServer, { manager = new RoomManager(), corsOrigi
       socket.on(name, (payload, ack) => {
         const reply = typeof ack === 'function' ? ack : typeof payload === 'function' ? payload : () => {};
         const data = typeof payload === 'object' && payload !== null ? payload : {};
-        try {
-          if (!allowed()) throw new RoomError('RATE_LIMIT', 'Calma, voce esta enviando coisas demais');
-          const result = handler(data) || {};
-          reply({ ok: true, ...result });
-        } catch (error) {
-          if (error instanceof RoomError || error instanceof GameError) {
+        const fail = (error) => {
+          if (error instanceof RoomError || error instanceof GameError || error instanceof UnavailableError) {
             reply({ ok: false, error: { code: error.code, message: error.message } });
           } else {
             console.error('[socket]', name, error);
             reply({ ok: false, error: { code: 'INTERNAL', message: 'Algo deu errado no servidor' } });
           }
+        };
+        try {
+          if (!allowed()) throw new RoomError('RATE_LIMIT', 'Calma, voce esta enviando coisas demais');
+          const result = handler(data);
+          if (result instanceof Promise) result.then((value) => reply({ ok: true, ...value }), fail);
+          else reply({ ok: true, ...result });
+        } catch (error) {
+          fail(error);
         }
       });
     };
@@ -135,21 +160,41 @@ function attachSocketServer(httpServer, { manager = new RoomManager(), corsOrigi
       socket.data.memberId = null;
     };
 
-    on('room:create', ({ name, avatar }) => {
+    const profile = ({ name, avatar }) => ({ name: text(name, 40), avatar, user: socket.data.user });
+
+    /** Entrar pode depender do banco (sala guardada). Nesse meio tempo, nao aceita outro pedido de entrada. */
+    const entering = async (fn) => {
+      if (socket.data.entering) throw new RoomError('BUSY', 'Calma, já estamos entrando na sala');
+      socket.data.entering = true;
+      try {
+        return await fn();
+      } finally {
+        socket.data.entering = false;
+      }
+    };
+    const stillHere = () => {
+      if (!socket.connected) throw new RoomError('GONE', 'A conexão caiu');
+    };
+
+    on('room:create', (data) => {
       leaveCurrent();
-      const { room, member } = manager.create({ name: text(name, 40), avatar });
+      const { room, member } = manager.create(profile(data));
       attach(socket, room, member);
       room.emit('update');
       return { code: room.code, memberId: member.id, token: member.token };
     });
 
-    on('room:join', ({ code, name, avatar, spectate }) => {
-      leaveCurrent();
-      const { room, member } = manager.join(text(code, 12), { name: text(name, 40), avatar }, { spectate: Boolean(spectate) });
-      attach(socket, room, member);
-      room.emit('update');
-      return { code: room.code, memberId: member.id, token: member.token };
-    });
+    on('room:join', (data) =>
+      entering(async () => {
+        await manager.open(text(data.code, 12));
+        stillHere();
+        leaveCurrent();
+        const { room, member } = manager.join(text(data.code, 12), profile(data), { spectate: Boolean(data.spectate) });
+        attach(socket, room, member);
+        room.emit('update');
+        return { code: room.code, memberId: member.id, token: member.token };
+      }),
+    );
 
     on('room:rejoin', ({ code, token }) => {
       const { room, member } = manager.rejoin(text(code, 12), text(token, 64));
@@ -166,6 +211,10 @@ function attachSocketServer(httpServer, { manager = new RoomManager(), corsOrigi
       const { room, memberId } = ctx(socket);
       room.updateSettings(memberId, patch && typeof patch === 'object' ? patch : {});
     });
+    on('room:mode', async ({ mode }) => {
+      const { room, memberId } = ctx(socket);
+      await manager.setMode(room, memberId, text(mode, 10));
+    });
     on('room:addBot', ({ difficulty }) => {
       const { room, memberId } = ctx(socket);
       room.addBot(memberId, text(difficulty, 10) || 'medium');
@@ -174,9 +223,9 @@ function attachSocketServer(httpServer, { manager = new RoomManager(), corsOrigi
       const { room, memberId } = ctx(socket);
       room.removeMember(memberId, text(id, 40));
     });
-    on('room:start', () => {
+    on('room:start', async () => {
       const { room, memberId } = ctx(socket);
-      room.startGame(memberId);
+      await manager.start(room, memberId);
     });
     on('room:backToLobby', () => {
       const { room, memberId } = ctx(socket);

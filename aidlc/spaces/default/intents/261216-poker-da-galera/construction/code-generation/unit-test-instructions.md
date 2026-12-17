@@ -5,12 +5,12 @@
 - **Jest** com `babel-jest` (`@babel/preset-env`), configurado em `jest.config.js` e `babel.config.cjs` na raiz.
 - O servidor é CommonJS e o cliente é ESM; os dois são transformados pelo Babel nos testes.
 - Ambiente de teste: `node` (sem navegador). Os testes do cliente cobrem apenas lógica pura (`client/src/lib/`).
-- Pré-requisito: `npm install` na raiz, Node.js 18 ou superior.
+- Pré-requisito: `npm install` na raiz, Node.js 22.18 ou superior. Os testes não precisam de MongoDB: usam a versão em memória do acesso ao banco.
 
 ## Comando desta unidade (a partir da raiz do projeto)
 
 ```bash
-npx jest --runInBand --runTestsByPath server/tests/cards.test.js server/tests/handEvaluator.test.js server/tests/pots.test.js server/tests/pokerGame.test.js server/tests/bots.test.js server/tests/room.test.js server/tests/socket.integration.test.js client/src/lib/betting.test.js client/src/lib/felt.test.js
+npx jest --runInBand --runTestsByPath server/tests/cards.test.js server/tests/handEvaluator.test.js server/tests/pots.test.js server/tests/pokerGame.test.js server/tests/bots.test.js server/tests/room.test.js server/tests/socket.integration.test.js server/tests/accounts.test.js server/tests/ledger.test.js server/tests/ranked.test.js server/tests/accounts.integration.test.js client/src/lib/reserve.test.js client/src/lib/betting.test.js client/src/lib/felt.test.js
 ```
 
 O comando é executável assim que o Step 2 termina (antes do primeiro teste) e lista só os
@@ -27,6 +27,12 @@ arquivos de teste desta entrega, não a suíte inteira do projeto.
 | `server/tests/bots.test.js` | ação sempre válida, dificuldade, delay de 1 a 2 s | FR6.1, FR6.2 |
 | `server/tests/room.test.js` | estado sem cartas alheias, códigos, limites, host, reconexão, configurações | FR3.2, FR3.4, FR4.x, FR5.x, NFR1 |
 | `server/tests/socket.integration.test.js` | dois clientes reais, privacidade das cartas, erro em ação inválida | FR3.2, FR3.3, FR4.x, NFR1, NFR4 |
+| `server/tests/accounts.test.js` | criar conta, entrar, limite de tentativas, sessão, troca de senha, foto | FR12.x, FR16.x, NFR10 |
+| `server/tests/ledger.test.js` | entrada, recomeço, saída, dívida, uma contagem por evento, ordem do ranking | FR14.x, FR15.x |
+| `server/tests/ranked.test.js` | modo Ranqueada, sem bots nem convidados, sair no meio da mão, host, soma sempre 0 | FR13.x, FR14.x, FR18.4, NFR11 |
+| `server/tests/accounts.integration.test.js` | duas contas pela rede, sala que sobrevive ao reinício, banco fora do ar | FR12.x, FR14.7, FR18.x, NFR12 |
+| `client/src/lib/reserve.test.js` | reserva negativa, prazo da sala, recorte da foto | FR15.1, FR16.1, FR18.3 |
+| `server/tests/mongoStore.test.js` | Mongoose contra um MongoDB de verdade; fica de fora do comando acima e só roda com `npm run test:banco` | FR12.x, FR16.x, FR18.x |
 | `client/src/lib/betting.test.js` | marcas do slider, limites, passo do − e +, posições dos assentos | FR7.3, FR7.7 |
 | `client/src/lib/felt.test.js` | lápis: limite do feltro e mesma posição em telas diferentes | pedido do usuário (Step 31) |
 

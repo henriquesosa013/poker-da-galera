@@ -1,28 +1,27 @@
 # Resultados de build e testes — Poker da Galera
 
-Segunda execução desta etapa, depois das mudanças de visual, dos nomes das mãos em inglês e do lápis.
+Terceira execução, em 2026-12-17, depois de contas, modo Ranqueada, reserva por sala, sala guardada e foto de
+perfil. Os resultados da versão publicada antes estão no histórico do Git (commit `9db39e5`).
 
 ## Build
 
-- Comando: `npm run build`
-- Resultado: sucesso em menos de 1 s. CSS 28 kB, JS 590 kB (193 kB com gzip).
-- Aviso: bundle acima de 500 kB. Não é falha.
+- Comando: `npm run build`. Sucesso em menos de 1 s: CSS 32 kB, JS 606 kB (198 kB com gzip).
+- Aviso de arquivo JS acima de 500 kB. Não é falha.
+- `npm ci --dry-run`: dependências e `package-lock.json` coerentes.
 
 ## Testes unitários e de integração
 
-Comando do `unit-test-instructions.md`, rodado da raiz do projeto:
+Comando de `unit-test-instructions.md`, rodado da raiz do projeto. Código de saída 0.
 
-```bash
-npx jest --runInBand --runTestsByPath server/tests/cards.test.js server/tests/handEvaluator.test.js server/tests/pots.test.js server/tests/pokerGame.test.js server/tests/bots.test.js server/tests/room.test.js server/tests/socket.integration.test.js client/src/lib/betting.test.js client/src/lib/felt.test.js
-```
-
-- Código de saída: 0
-- Suítes: 9 de 9 passaram
-- Testes: total 94, passaram 94, falharam 0, ignorados 0
-- Tempo: cerca de 4 s
+**Total 133, passaram 133, falharam 0, ignorados 0.**
 
 | Arquivo | Testes |
 |---|---|
+| accounts.test.js | 9 |
+| ledger.test.js | 5 |
+| ranked.test.js | 18 |
+| accounts.integration.test.js | 4 |
+| reserve.test.js | 3 |
 | cards.test.js | 6 |
 | handEvaluator.test.js | 22 |
 | pots.test.js | 7 |
@@ -33,59 +32,49 @@ npx jest --runInBand --runTestsByPath server/tests/cards.test.js server/tests/ha
 | betting.test.js | 9 |
 | felt.test.js | 3 |
 
-Cobertura de linhas: não medida. O plano express não define piso e nenhum limite foi configurado no Jest.
+Cobertura de linhas: não medida. O plano express não define piso.
 
-## Verificações adicionais
+## MongoDB de verdade
 
-### Capacidade (NFR6): Node, servidor real, 40 clientes Socket.IO
+- `npm run test:banco`: 2 de 2 passaram no MongoDB Atlas (conta, sessão, senha, foto, sala guardada, troca de
+  servidor, vencimento e índice de expiração).
+- Partida completa ligada ao Atlas, por script: duas contas, Ranqueada, uma mão, reinício do servidor e volta à
+  mesma sala. Reservas 10 e -10, soma 0.
+- Os dois usaram bancos temporários, apagados no fim.
 
-Script de linha de comando (sem arquivo no repositório): 5 salas com 8 jogadores cada, todos agindo na vez
-e um jogador por sala desenhando com o lápis sem parar, por 6 segundos.
+## Carga na Ranqueada (NFR4, NFR6, NFR11)
 
-- Ações: 160. Mensagens de desenho: 385. Erros: 0.
-- Ação até a confirmação: p50 3 ms, p95 7 ms, máximo 11 ms.
-- Traço até aparecer para outro jogador: p50 1 ms, p95 2 ms, máximo 8 ms.
+Script sem arquivo no repositório: servidor real, banco em memória, 5 salas com 8 contas cada, 20 segundos.
 
-### Fluidez das animações (NFR3): Chrome real, sem conclusão para a versão atual
+| Medida | Resultado |
+|---|---|
+| Jogadas | 3849, nenhuma recusada |
+| Jogada até a confirmação | p50 2,3 ms, p95 7,1 ms, máximo 43 ms |
+| Gravações de sala | 898, todas com soma 0 |
+| Memória do processo (servidor e clientes juntos) | 102 MB |
 
-O Chrome limitou a aba a 1 quadro por segundo durante quase toda a medição, porque a janela estava
-encoberta. Isso foi confirmado com a mesma página vazia (15 quadros em 15 s).
+## Segurança das contas (NFR10, NFR13)
 
-- Primeira medição, 24 s de jogo com o lápis: 4572 quadros, p95 de 8,4 ms, 14 quadros acima de 33 ms (um deles
-  de 1000 ms, típico da limitação).
-- Segunda medição, 24 s: 4029 quadros, p95 de 12,4 ms, pelo menos 20 quadros acima de 33 ms, o pior de 1004 ms.
-- Em outros 56 s de jogo, já com a aba limitada, nenhuma tarefa do jogo passou de 50 ms.
-- A versão anterior do visual tinha 0 quadros acima de 33 ms em 30 s. Não é possível afirmar o mesmo desta.
-
-### Dependências
-
-A verificação de pacotes do npm encontrou 0 vulnerabilidades no que vai para produção. Nas ferramentas de
-desenvolvimento há um aviso de gravidade moderada no pacote `glob`, usado só pelo Jest. Não foi alterado,
-porque a correção sugerida troca a versão do Jest.
-
-### Sem material do Discord (NFR8)
-
-Busca por "discord", "lucky" e `referencias-poker` em `client/src`, `client/index.html`, `server` e `dist`: 0 arquivos.
-O layout segue de perto as imagens de referência, a pedido do usuário; personagens e rosto do mascote são próprios.
-
-### Servidor em modo produção
-
-`/health` respondeu `{"ok":true,"rooms":0}` e `/sala/ABC123` respondeu 200.
+| Verificação | Resultado |
+|---|---|
+| Senha e token nunca guardados em texto legível | passou (teste automatizado) |
+| Cookie `HttpOnly`, `SameSite=Lax` e `Secure` atrás do https do Render | passou |
+| Rotas de perfil, senha, foto e salas sem login | todas respondem 401 |
+| 10 senhas erradas bloqueiam por 15 minutos, mesmo em pedidos simultâneos | passou (teste automatizado) |
+| Usuário inexistente e senha errada dão a mesma resposta | passou (teste automatizado) |
+| Arquivo que não é imagem enviado como foto | recusado (teste automatizado) |
+| Endereço ou senha do banco em arquivos do projeto | nenhum; o `.env` é ignorado pelo Git |
+| Pacotes de produção (`npm audit --omit=dev`) | 0 vulnerabilidades |
 
 ## Onde cada coisa foi testada
 
 | Verificação | Onde rodou |
 |---|---|
-| Motor, salas, bots, integração por socket, painel de raise, limite do feltro | Node (Jest), sem navegador |
-| Lobby, mão completa, fold, painel de raise, vitória, side pot, tela do vencedor, configurações da mesa, ajuda, 8 jogadores | Chrome real, quadro de 1300 x 720, à mão |
-| Lápis com dois jogadores: aparece para o outro, para na borda, some no fim da mão | Chrome real, à mão |
-| Layout de celular com 8 jogadores | Chrome real, quadro de 390 x 844; não em aparelho de verdade |
-| Começar um traço sobre as cartas de um jogador; rebuy; lápis com o dedo | não verificado em tela |
-| Edge, Firefox e Safari | não verificado |
-| Sons | não verificado (nenhum áudio foi ouvido) |
-
-Nenhum teste automatizado roda em navegador real: não há Playwright nem teste de componentes React.
-Os testes do cliente cobrem só a lógica pura de `betting.js` e `felt.js`.
+| Regras, contas, reserva, salas, rede | Node (Jest), sem navegador |
+| Criar conta, recorte e envio de foto, troca de modo, entrada, recomeço, ranking, placa da reserva, lista de salas | Chrome real, à mão, com banco em memória |
+| Lobby, partida e perfil no celular | Chrome real, quadro de 390 x 844; não em aparelho de verdade |
+| Trocar senha e remover foto pela tela; aviso "você volta na próxima mão" | não vistos em tela |
+| Edge, Firefox e Safari; sons; aparelho real | não verificado |
 
 ## Loop-Back Log
 

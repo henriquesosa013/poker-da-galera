@@ -3,7 +3,7 @@
 ## Pré-requisitos
 
 - Node.js 24 (ou 22.18 em diante; testado com Node 24) e npm.
-- Nenhum serviço externo, banco de dados ou variável de ambiente obrigatória.
+- MongoDB só para contas e modo Ranqueada. Sem ele, o jogo compila e roda no modo Casual.
 
 ## Instalação das dependências
 
@@ -18,6 +18,9 @@ React estão em `devDependencies` e são necessários para compilar.
 
 - `PORT` (opcional): porta do servidor em produção. Padrão 3001. O Render define essa variável sozinho.
 - `CLIENT_ORIGIN` (opcional): só necessário se o front-end for servido de outra origem que não o próprio servidor.
+
+- `MONGODB_URI` (opcional): endereço do MongoDB. No computador fica no arquivo `.env` (modelo em `.env.example`), que não vai para o GitHub; no Render, no painel do serviço.
+- `MEMORY_DB=1` (só desenvolvimento): contas em memória, sem banco. Recusada com `NODE_ENV=production`.
 
 ## Build
 
@@ -49,5 +52,6 @@ Sobe o servidor (porta 3001) e o Vite (porta 5173) juntos; abra `http://localhos
 | `vite: command not found` no Render | dependências de desenvolvimento não instaladas | usar `npm install --include=dev` no build |
 | Página em branco ao abrir `/sala/CODIGO` direto | `dist/` não existe | rodar `npm run build` antes de `npm start` |
 | Cliente não conecta em `npm run dev` | servidor da porta 3001 não está rodando | usar `npm run dev` (sobe os dois) |
+| Aviso de contas fora do ar | `MONGODB_URI` errada ou IP não liberado no Atlas | conferir o endereço e a lista de IPs em Network Access |
 | Porta em uso | outro processo na 3001 ou 5173 | definir `PORT` ou encerrar o outro processo |
 | Fontes arredondadas não aparecem | sem acesso à internet para o Google Fonts | o jogo funciona com fonte arredondada do sistema como alternativa |

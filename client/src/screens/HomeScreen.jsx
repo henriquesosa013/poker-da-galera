@@ -1,23 +1,60 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import Background from '../components/Background';
-import { Avatar, AVATARS } from '../components/avatars';
+import AuthPanel, { AccountCard } from '../components/AuthPanel';
+import ProfileModal from '../components/ProfileModal';
 import { GameButton } from '../components/ActionBar';
 import { createRoom } from '../net/socket';
+import { myRooms, signOut } from '../net/api';
+import { formatReserve, timeLeft } from '../lib/reserve';
 import { store, useStore } from '../state/store';
-import { play } from '../audio/sound';
 
-/** Tela inicial: nome + avatar, depois "Criar sala" ou "Entrar com codigo". */
+/** Salas Ranqueadas de quem tem conta, com a reserva em cada uma e o prazo para sumirem. */
+function MyRooms({ user, navigate }) {
+  const [rooms, setRooms] = useState([]);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let alive = true;
+    myRooms()
+      .then((list) => alive && setRooms(list))
+      .catch((e) => alive && setError(e.message));
+    return () => {
+      alive = false;
+    };
+  }, [user.id]);
+
+  if (error) return <p className="muted">{error}</p>;
+  if (rooms.length === 0) return <p className="muted">Suas salas Ranqueadas aparecem aqui.</p>;
+  return (
+    <div className="field">
+      <span>Suas salas Ranqueadas</span>
+      <ul className="my-rooms" data-testid="my-rooms">
+        {rooms.map((room) => (
+          <li key={room.code}>
+            <button type="button" onClick={() => navigate(`/sala/${room.code}`)} data-testid={`my-room-${room.code}`}>
+              <span className="code-tag">{room.code}</span>
+              <span className={`rmoney ${room.reserve < 0 ? 'debt' : ''}`}>{formatReserve(room.reserve)}</span>
+              <small>{room.online > 0 ? `${room.online} na sala agora` : timeLeft(room.expiresAt, Date.now())}</small>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Tela inicial: convidado ou conta, depois "Criar sala" ou "Entrar com codigo". */
 export default function HomeScreen({ navigate, presetCode = '' }) {
   const profile = useStore((s) => s.profile);
+  const account = useStore((s) => s.account);
   const [code, setCode] = useState(presetCode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-
-  const valid = profile.name.trim().length > 0;
+  const [profileOpen, setProfileOpen] = useState(false);
+  const { user } = account;
 
   function requireName() {
-    if (!valid) {
+    if (!user && !profile.name.trim()) {
       setError('Escolha um nome para entrar na mesa.');
       return false;
     }
@@ -48,6 +85,35 @@ export default function HomeScreen({ navigate, presetCode = '' }) {
     navigate(`/sala/${clean}`);
   }
 
+  const actions = (
+    <>
+      {error && (
+        <div className="form-error" role="alert" data-testid="form-error">
+          {error}
+        </div>
+      )}
+      <div className="home-actions">
+        <GameButton tone="green" testid="create-room" disabled={busy} onClick={create}>
+          Criar sala
+        </GameButton>
+        <div className="join-row">
+          <input
+            className="text-input code"
+            value={code}
+            maxLength={8}
+            placeholder="CÓDIGO"
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            onKeyDown={(e) => e.key === 'Enter' && join()}
+            data-testid="code-input"
+          />
+          <GameButton tone="blue" testid="join-room" onClick={join}>
+            Entrar com código
+          </GameButton>
+        </div>
+      </div>
+    </>
+  );
+
   return (
     <div className="scene home">
       <Background />
@@ -57,68 +123,19 @@ export default function HomeScreen({ navigate, presetCode = '' }) {
         </motion.h1>
         <p className="tagline">Texas Hold&apos;em com os amigos, direto no navegador</p>
 
-        <label className="field">
-          <span>Seu nome</span>
-          <input
-            className="text-input"
-            value={profile.name}
-            maxLength={16}
-            placeholder="Como a galera te chama?"
-            onChange={(e) => store.setProfile({ name: e.target.value })}
-            data-testid="name-input"
-          />
-        </label>
-
-        <div className="field">
-          <span>Escolha seu personagem</span>
-          <div className="avatar-grid" data-testid="avatar-grid">
-            {AVATARS.map((a, i) => (
-              <motion.button
-                key={a.name}
-                type="button"
-                className={`avatar-pick ${profile.avatar === i ? 'on' : ''}`}
-                onClick={() => {
-                  play('click', { pitch: 0.1 });
-                  store.setProfile({ avatar: i });
-                }}
-                whileHover={{ scale: 1.12, rotate: -4 }}
-                whileTap={{ scale: 0.9 }}
-                aria-label={a.name}
-                aria-pressed={profile.avatar === i}
-                data-testid={`avatar-${i}`}
-              >
-                <Avatar id={i} size="100%" />
-              </motion.button>
-            ))}
-          </div>
-        </div>
-
-        {error && (
-          <div className="form-error" role="alert" data-testid="form-error">
-            {error}
-          </div>
+        {account.loading ? (
+          <p className="muted center">Carregando…</p>
+        ) : user ? (
+          <>
+            <AccountCard user={user} onEdit={() => setProfileOpen(true)} onSignOut={() => signOut().catch((e) => store.toast(e.message, 'error'))} />
+            <MyRooms user={user} navigate={navigate} />
+            {actions}
+          </>
+        ) : (
+          <AuthPanel>{actions}</AuthPanel>
         )}
-
-        <div className="home-actions">
-          <GameButton tone="green" testid="create-room" disabled={busy} onClick={create}>
-            Criar sala
-          </GameButton>
-          <div className="join-row">
-            <input
-              className="text-input code"
-              value={code}
-              maxLength={8}
-              placeholder="CÓDIGO"
-              onChange={(e) => setCode(e.target.value.toUpperCase())}
-              onKeyDown={(e) => e.key === 'Enter' && join()}
-              data-testid="code-input"
-            />
-            <GameButton tone="blue" testid="join-room" onClick={join}>
-              Entrar com código
-            </GameButton>
-          </div>
-        </div>
       </motion.div>
+      {user && <ProfileModal open={profileOpen} onClose={() => setProfileOpen(false)} user={user} />}
     </div>
   );
 }

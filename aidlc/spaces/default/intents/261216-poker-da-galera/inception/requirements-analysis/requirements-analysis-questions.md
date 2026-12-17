@@ -47,3 +47,61 @@ B. Duas rodadas: nesta, motor, testes, multiplayer e visual básico; animações
 X. Other (please specify)
 
 [Answer]: A. Tudo nesta rodada
+
+---
+
+# Segunda rodada: contas, reserva e foto de perfil
+
+Pedido da pessoa, como escrito: "Quero começar a criar um sistema de Registro e login. adicionar um sistema de
+reserva de dinheiro no estilo : criei uma sala > ganhei 2000 do meu amigo > quero sair do jogo > os 2000 vao pra
+uma "reserva de dinheiro estilo ranking de quem tem mais dinheiro na reserva" > quero jogar dnv mas ai eu começo
+sempre com 1000 e tira 1000 da reserva , caso eu perca os 1000 posso recomeçar com + 1000 mas tira tambem mais
+1000 da reserva. tudo isso usando mongodb com moongose. e tanbem quero que o perfil possa adicionar uma foto de
+perfil personalizada pra jogar"
+
+## Q5. [Segurança] Como a pessoa entra na conta?
+Sem e-mail, o jogo guarda menos dados pessoais, mas quem esquecer a senha não consegue recuperar sozinho.
+
+A. Nome de usuário e senha, sem e-mail
+B. E-mail e senha, com recuperação por e-mail (exige mais um serviço, para enviar os e-mails)
+X. Other (please specify)
+
+[Answer]: A. Nome de usuário e senha, sem e-mail
+
+## Q6. [Produto] Dá para jogar sem conta?
+
+A. Não: todo mundo precisa de conta para jogar
+B. Sim, como convidado: joga com 1000, mas sem reserva, ranking nem foto
+X. Other (please specify)
+
+[Answer]: B. Sim, como convidado
+
+## Q7. [Produto] E quando a reserva tem menos de 1000?
+Toda conta nova começa sem nada na reserva, então isso acontece já na primeira partida.
+
+A. Entra com 1000 do mesmo jeito: o jogo completa o que faltar e desconta esse empréstimo na saída (entrou com 1000 emprestados e saiu com 3000: 2000 vão para a reserva); quem perde tudo fica em zero, sem dívida
+B. A reserva pode ficar negativa: a pessoa fica devendo e aparece assim no ranking
+C. Não entra: cada conta recebe um bônus por dia para voltar a jogar
+X. Other (please specify)
+
+[Answer]: B. Reserva negativa
+
+## Q8. [Produto] Dinheiro ganho de bots vai para a reserva?
+Se valer, dá para subir no ranking jogando sozinho contra bots fáceis.
+
+A. Não: com algum bot na mesa, a partida não mexe na reserva
+B. Sim: vale igual
+X. Other (please specify)
+
+[Answer]: X. Usuário: "o modo da reserva so conta com a partida sendo Ranqueada. voce pode escolher mudar no inicio da sala quando tem "Casual mesa de amigos" ai voce clica nesse botão e pode escolher mudar pro modo ranqueado que ai nao pode colocar bots."
+
+## Q9. [Produto] O que deve mudar nos requisitos?
+Pergunta feita depois que você pediu mudanças na primeira versão.
+
+A. Limite de dívida
+B. Convidado na Ranqueada
+C. Sair no meio da mão
+D. Recuperar a senha
+X. Other (please specify)
+
+[Answer]: X. Usuário: "Detalhe quero que a reserva seja propria de cada sala. Porem as salas costumam sumir né? como podemos solucionar esse problema? da pra fazer a sala durar 15 dias se ninguem entrar ela sumir?" (Solução: a sala Ranqueada fica guardada no MongoDB e some depois de 15 dias sem ninguém entrar.)

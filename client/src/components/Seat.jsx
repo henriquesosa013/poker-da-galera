@@ -58,7 +58,7 @@ const POP = { type: 'spring', stiffness: 420, damping: 16 };
  * Assento. O ponto (left, top) e o centro do avatar; placa, etiquetas e cartas sao posicionadas
  * a partir dele. `flip` espelha tudo para os assentos da direita.
  */
-export default function Seat({ player, position, isMe, table, display, clockOffset, flip, handLabel, onRemove }) {
+export default function Seat({ player, position, isMe, table, display, clockOffset, flip, handLabel, onRemove, photo }) {
   const frac = useTurnTimer(player.isTurn, table.turnDeadline, table.turnTime, clockOffset);
   const lastTickRef = useRef(null);
 
@@ -137,7 +137,7 @@ export default function Seat({ player, position, isMe, table, display, clockOffs
 
       <div className={`seat-avatar-wrap ${player.isTurn ? 'glow' : ''}`}>
         <div className="seat-avatar">
-          <Avatar id={player.avatar} size="100%" />
+          <Avatar id={player.avatar} photo={photo} size="100%" />
         </div>
         {player.isTurn && (
           <div

@@ -3,7 +3,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { request } from '../net/socket';
 import { store } from '../state/store';
 import { play } from '../audio/sound';
-import { GearIcon, PencilIcon, PersonPlusIcon, PlusIcon, QuestionIcon, SmileIcon } from './icons';
+import { formatReserve } from '../lib/reserve';
+import { GearIcon, PencilIcon, PersonPlusIcon, PlusIcon, QuestionIcon, SmileIcon, TrophyIcon } from './icons';
 
 const EMOJIS = ['😀', '😂', '😎', '😭', '😡', '👍', '👏', '🔥', '🎉', '🤔', '😱', '💰'];
 
@@ -45,11 +46,11 @@ function Pill({ children, onClick, testid, tone = '', active = false }) {
   );
 }
 
-function RoundButton({ children, onClick, label, testid, active }) {
+function RoundButton({ children, onClick, label, testid, active, className = '' }) {
   return (
     <motion.button
       type="button"
-      className={`round-btn ${active ? 'active' : ''}`}
+      className={`round-btn ${active ? 'active' : ''} ${className}`}
       aria-pressed={active}
       onClick={() => {
         play('click', { pitch: 0.03 });
@@ -65,13 +66,13 @@ function RoundButton({ children, onClick, label, testid, active }) {
   );
 }
 
-export default function TopBars({ view, myId, onHelp, onSettings, pencil, onPencil }) {
+export default function TopBars({ view, myId, onHelp, onSettings, pencil, onPencil, onRanking, onSit }) {
   const { me, room, table } = view;
   const [botMenu, setBotMenu] = useState(false);
   const [emojiMenu, setEmojiMenu] = useState(false);
   const isPlayer = me && me.role === 'player';
   const seated = table.players.length;
-  const canAddBot = me && me.isHost && seated < 8;
+  const canAddBot = me && me.isHost && seated < 8 && room.mode !== 'RANKED';
   const mySeat = table.players.find((p) => p.id === myId);
 
   return (
@@ -83,7 +84,7 @@ export default function TopBars({ view, myId, onHelp, onSettings, pencil, onPenc
             <span className="pill-text">SPECTATE</span>
           </Pill>
         ) : (
-          <Pill testid="spectating" tone="on" active onClick={() => send('room:sitDown')}>
+          <Pill testid="spectating" tone="on" active onClick={onSit}>
             <span className="dot on" />
             <span className="pill-text">ASSISTINDO</span>
           </Pill>
@@ -134,6 +135,11 @@ export default function TopBars({ view, myId, onHelp, onSettings, pencil, onPenc
       </div>
 
       <div className="top-right">
+        {room.mode === 'RANKED' && (
+          <RoundButton label="Ranking da sala" testid="ranking-btn" className="ranking" onClick={onRanking}>
+            <TrophyIcon />
+          </RoundButton>
+        )}
         {isPlayer && (
           <RoundButton label="Desenhar na mesa" testid="pencil-btn" active={pencil} onClick={onPencil}>
             <PencilIcon />
@@ -171,6 +177,16 @@ export default function TopBars({ view, myId, onHelp, onSettings, pencil, onPenc
           <GearIcon />
         </RoundButton>
       </div>
+
+      {room.mode === 'RANKED' && me && me.hasAccount && (
+        <div className="reserve-plate" data-testid="my-reserve">
+          <span>RESERVA</span>
+          {/* a chave reinicia a animacao sempre que o valor muda */}
+          <motion.b key={me.reserve} className={me.reserve < 0 ? 'debt' : ''} initial={{ scale: 1.35 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 380, damping: 14 }}>
+            {formatReserve(me.reserve)}
+          </motion.b>
+        </div>
+      )}
     </>
   );
 }

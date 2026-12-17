@@ -283,6 +283,10 @@
   width: 100%;
   height: 100%;
 }
+.avatar-photo {
+  object-fit: cover;
+  background: #fff;
+}
 .turn-pie {
   position: absolute;
   inset: calc(var(--px) * -3);
@@ -681,6 +685,36 @@
   gap: calc(var(--px) * 24);
   z-index: 10;
 }
+.reserve-plate {
+  position: absolute;
+  right: calc(var(--px) * 62);
+  top: calc(var(--px) * 108);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--px) * 14);
+  min-width: calc(var(--px) * 228);
+  height: calc(var(--px) * 52);
+  padding: 0 calc(var(--px) * 20);
+  border: calc(var(--px) * 3.5) solid var(--lilac);
+  border-radius: calc(var(--px) * 26);
+  box-shadow: 0 0 0 calc(var(--px) * 3) var(--outline);
+  background: var(--navy);
+  font-size: calc(var(--px) * 16);
+  font-weight: 700;
+  z-index: 9;
+  pointer-events: none;
+}
+.reserve-plate b {
+  color: #c8ff90;
+  font-size: calc(var(--px) * 24);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.reserve-plate b.debt {
+  color: #ffb3c3;
+}
 .round-btn {
   appearance: none;
   box-sizing: border-box;
@@ -935,6 +969,40 @@
   border-radius: calc(var(--px) * 37);
   background: var(--plate);
 }
+button.mode-chip {
+  display: block;
+  color: #fff;
+  font-family: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+button.mode-chip:disabled {
+  cursor: default;
+}
+.mode-chip.ranked {
+  border-color: #ffcf3f;
+  width: calc(var(--px) * 296);
+}
+.popover.mode-menu {
+  top: auto;
+  bottom: calc(100% + var(--px) * 18);
+  left: 50%;
+  transform-origin: bottom center;
+  margin-left: calc(var(--px) * -150);
+  width: calc(var(--px) * 300);
+}
+.mode-menu .popover-item.on {
+  box-shadow: inset 0 0 0 calc(var(--px) * 2) var(--lime);
+}
+.mode-menu small {
+  display: block;
+  margin-top: calc(var(--px) * 2);
+  color: #d9ddff;
+  font-size: calc(var(--px) * 12.5);
+  font-weight: 600;
+  line-height: 1.25;
+}
 .mode-cards {
   position: absolute;
   left: calc(var(--px) * 26);
@@ -1113,6 +1181,18 @@
   right: calc(var(--px) * 12);
   top: calc(var(--px) * 12);
   gap: calc(var(--px) * 10);
+}
+.scene.portrait .reserve-plate {
+  --px: calc(100vw / 780);
+  right: calc(100vw * 84 / 620);
+  top: calc(100vw * 92 / 620);
+  min-width: 0;
+}
+/* o ranking desce para a segunda linha, ao lado da reserva: cinco botoes nao cabem na primeira */
+.scene.portrait .round-btn.ranking {
+  position: absolute;
+  right: 0;
+  top: calc(var(--px) * 72);
 }
 .scene.portrait .raise-panel {
   --px: calc(100vw / 520);

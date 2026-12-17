@@ -12,6 +12,7 @@ import WinnerScreen from './WinnerScreen';
 import { FlipCard } from './PlayingCard';
 import { DrawCanvas, DrawPad } from './DrawLayer';
 import { HelpModal, SettingsModal, TableSettingsModal } from './Modals';
+import { BuyInModal, RankingModal } from './RankedModals';
 import { relativeSeat, seatPositions } from '../lib/betting';
 import { store, useStore } from '../state/store';
 import { setSpeed } from '../anim/fx';
@@ -67,7 +68,16 @@ export default function TableScene({ view, myId }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tableSettingsOpen, setTableSettingsOpen] = useState(false);
 
+  const [rankingOpen, setRankingOpen] = useState(false);
+  const [buyIn, setBuyIn] = useState(null); // pedido esperando a confirmacao: 'room:sitDown' ou 'player:rebuy'
+
   const { table, room, me } = view;
+  const ranked = room.mode === 'RANKED';
+  const send = (event) => request(event).catch((e) => store.toast(e.message, 'error'));
+  // Com a partida andando, sentar ou recomecar tira dinheiro da reserva na hora: confirma antes.
+  const sit = () => (ranked && me && me.hasAccount && room.status === 'playing' ? setBuyIn('room:sitDown') : send('room:sitDown'));
+  const rebuy = () => (ranked ? setBuyIn('player:rebuy') : send('player:rebuy'));
+  const photos = Object.fromEntries(view.members.map((m) => [m.id, m.photo]));
   const mySeat = table.players.find((p) => p.id === myId);
   const positions = useMemo(() => seatPositions(portrait), [portrait]);
 
@@ -94,7 +104,7 @@ export default function TableScene({ view, myId }) {
     <div className={`scene ${portrait ? 'portrait' : 'landscape'}`}>
       <Background />
       <div className="stage" data-testid="stage">
-        <TopBars view={view} myId={myId} onHelp={() => setHelpOpen(true)} onSettings={() => setSettingsOpen(true)} pencil={pencil} onPencil={() => setPencil((on) => !on)} />
+        <TopBars view={view} myId={myId} onHelp={() => setHelpOpen(true)} onSettings={() => setSettingsOpen(true)} pencil={pencil} onPencil={() => setPencil((on) => !on)} onRanking={() => setRankingOpen(true)} onSit={sit} />
 
         <div className="table-wrap">
           <div className="table-oval" data-testid="table">
@@ -135,6 +145,7 @@ export default function TableScene({ view, myId }) {
           <Seat
             key={player.id}
             player={player}
+            photo={photos[player.id]}
             position={seatPos(player)}
             isMe={player.id === myId}
             table={table}
@@ -150,8 +161,8 @@ export default function TableScene({ view, myId }) {
 
         {lobby && <LobbyOverlay view={view} onEditSettings={() => setTableSettingsOpen(true)} />}
 
-        {!lobby && !gameOver && <ActionBar view={view} myId={myId} />}
-        {lobby && me && me.role === 'spectator' && <ActionBar view={view} myId={myId} />}
+        {!lobby && !gameOver && <ActionBar view={view} myId={myId} onSit={sit} onRebuy={rebuy} />}
+        {lobby && me && me.role === 'spectator' && <ActionBar view={view} myId={myId} onSit={sit} onRebuy={rebuy} />}
       </div>
 
       <AnimatePresence>{gameOver && <WinnerScreen key="winner" view={view} />}</AnimatePresence>
@@ -167,7 +178,18 @@ export default function TableScene({ view, myId }) {
           window.dispatchEvent(new PopStateEvent('popstate'));
         }}
       />
-      <TableSettingsModal open={tableSettingsOpen} onClose={() => setTableSettingsOpen(false)} settings={room.settings} />
+      <TableSettingsModal open={tableSettingsOpen} onClose={() => setTableSettingsOpen(false)} settings={room.settings} ranked={ranked} />
+      {ranked && <RankingModal open={rankingOpen} onClose={() => setRankingOpen(false)} ranking={view.ranking} code={room.code} />}
+      {ranked && me && me.hasAccount && (
+        <BuyInModal
+          open={buyIn !== null}
+          onClose={() => setBuyIn(null)}
+          onConfirm={() => send(buyIn)}
+          title={buyIn === 'player:rebuy' ? 'Recomeçar' : 'Entrar na mesa'}
+          reserve={me.reserve}
+          buyIn={room.buyIn}
+        />
+      )}
     </div>
   );
 }

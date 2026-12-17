@@ -107,3 +107,45 @@ Verificado: 86 testes, build, e em Chrome num quadro de 1300 x 720 (lobby, flop,
 - Espectadores veem o desenho, mas não desenham.
 
 Verificado: 94 testes, build, e em Chrome com dois jogadores (1300 x 720 e 390 x 844): o traço aparece para o outro, para na borda e some no fim da mão. Como a mesa do celular é vertical, o desenho aparece esticado lá. Não visto: desenho com o dedo em aparelho real; o ajuste que deixa começar o traço sobre as cartas de um jogador foi feito depois do teste no navegador.
+
+## Segunda rodada: contas, reserva por sala e foto (Steps 32 a 42)
+
+Esta parte substitui, acima, a frase "Estado só em memória (sem banco)".
+
+**Servidor, novos:** `server/db/` (modelos Mongoose, acesso ao MongoDB e versão em memória), `server/accounts/` (contas, senhas, limite de tentativas, rotas), `server/rooms/Ledger.js` (reserva). **Alterados:** `rooms/Room.js` (modo, host, entrada, saída, recomeço), `rooms/RoomManager.js` (sala guardada), `net/socketServer.js`, `index.js`.
+
+**Cliente, novos:** `net/api.js`, `lib/reserve.js`, `components/AuthPanel.jsx`, `ProfileModal.jsx`, `RankedModals.jsx`. **Alterados:** telas inicial e da sala, lobby, topo, barra de ações, assentos, tela do vencedor, janelas e estilos.
+
+**Configuração:** dependência `mongoose`, `MONGODB_URI` em `render.yaml` (sem valor), `.env.example`, `npm run test:banco`.
+
+### Decisões
+
+- A sala inteira (reservas e fichas) é gravada de uma vez, sempre entre duas mãos. Se o servidor cair no meio de uma mão, vale o fim da anterior.
+- Cada servidor que abre a sala recebe um número maior; o antigo não consegue gravar por cima do novo durante uma publicação.
+- A Ranqueada só começa se o banco confirmar a gravação naquele momento.
+- O nome na mesa vem da conta, não do que o navegador envia.
+
+### Defeitos antigos corrigidos junto
+
+- O botão de recomeçar aparecia durante a mão (quando o servidor recusa) e sumia entre as mãos (quando vale). Agora o pedido pode ser feito a qualquer momento e vale na mão seguinte.
+- Quem saía na própria vez deixava a mesa parada até outra ação.
+- Sala abandonada com partida em andamento nunca era limpa da memória.
+- O encerramento do servidor podia ficar preso em conexões ociosas.
+
+### Verificado
+
+- 133 testes passando e build ok. `npm audit --omit=dev` sem vulnerabilidades.
+- 2 testes contra o MongoDB Atlas, e uma partida Ranqueada completa nele com duas contas, reinício do servidor e reservas de volta com soma 0.
+- No Chrome, com o banco em memória: criar conta, recorte e envio de foto, troca de modo, entrada, recomeço, ranking, placa da reserva, lista de salas e quadro de 390 x 844.
+
+### Não verificado
+
+- Versão nova no Render, que ainda não foi publicada.
+- A placa de pedido de recomeço na fila e a troca de senha na tela (cobertas por testes do servidor).
+- Foto tirada de um celular de verdade, e outros navegadores além do Chrome.
+- A remoção automática depois de 15 dias pelo MongoDB: o índice existe e a regra foi testada com relógio simulado, mas ninguém esperou 15 dias.
+
+### Atenção
+
+- Com o `.env` preenchido, rodar o jogo no computador usa o mesmo banco que a versão publicada vai usar.
+- O usuário do banco criado pelo Atlas tem permissão de administrador do cluster. Para o jogo, bastaria leitura e escrita.

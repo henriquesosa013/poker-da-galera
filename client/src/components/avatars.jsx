@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 // 12 personagens originais em SVG (frutas e bichinhos fofos, rosto simples).
 const INK = '#2a1a4a';
@@ -208,7 +208,12 @@ export const AVATARS = [
 
 export const AVATAR_COUNT = AVATARS.length;
 
-export function Avatar({ id = 0, size = 64, className = '' }) {
+/** Foto de perfil, se houver; sem foto (ou se ela nao carregar), o personagem. */
+export function Avatar({ id = 0, size = 64, className = '', photo = null }) {
+  const [failed, setFailed] = useState(null);
+  if (photo && failed !== photo) {
+    return <img className={`avatar-svg avatar-photo ${className}`} src={photo} alt="" width={size} height={size} draggable="false" onError={() => setFailed(photo)} />;
+  }
   const avatar = AVATARS[((id % AVATAR_COUNT) + AVATAR_COUNT) % AVATAR_COUNT];
   return (
     <svg className={`avatar-svg ${className}`} viewBox="0 0 100 100" width={size} height={size} role="img" aria-label={avatar.name}>

@@ -42,6 +42,19 @@ socket.on('room:kicked', ({ message }) => {
   window.dispatchEvent(new PopStateEvent('popstate'));
 });
 
+socket.on('room:replaced', ({ message }) => {
+  store.set({ session: null, view: null });
+  store.toast(message, 'error');
+  window.history.pushState({}, '', '/');
+  window.dispatchEvent(new PopStateEvent('popstate'));
+});
+
+/** Refaz a conexao para o servidor reconhecer a conta que entrou (ou saiu). */
+export function refreshConnection() {
+  socket.disconnect();
+  socket.connect();
+}
+
 /** Envia um pedido e espera a resposta. Rejeita com a mensagem do servidor quando e recusado. */
 export function request(event, payload = {}) {
   return new Promise((resolve, reject) => {

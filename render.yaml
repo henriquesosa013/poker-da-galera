@@ -12,3 +12,5 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 24
+      - key: MONGODB_URI # endereco do MongoDB Atlas, com a senha: preenchido so no painel do Render
+        sync: false

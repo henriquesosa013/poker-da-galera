@@ -46,6 +46,7 @@ export function freshDisplay() {
 let state = {
   profile: { name: '', avatar: 0, ...read(STORAGE.profile, {}) },
   settings: { ...DEFAULT_SETTINGS, ...read(STORAGE.settings, {}) },
+  account: { loading: true, enabled: false, user: null }, // conta de quem entrou (so dados publicos)
   session: null, // { code, memberId, token }
   view: null, // ultimo room:state do servidor
   clockOffset: 0, // servidor - cliente, em ms

@@ -62,6 +62,16 @@ export function GearIcon() {
   );
 }
 
+export function TrophyIcon() {
+  return (
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M8 3 H24 V12 C24 17.500 20.500 21 16 21 C11.500 21 8 17.500 8 12Z" fill="#fff" />
+      <path d="M8 6 H3 C3 12 5 15 9 15.500 M24 6 H29 C29 12 27 15 23 15.500" fill="none" stroke="#fff" strokeWidth="2.600" strokeLinecap="round" />
+      <path d="M14 20 H18 V25 H22 C23 25 23.500 25.700 23.500 26.500 V29 H8.500 V26.500 C8.500 25.700 9 25 10 25 H14Z" fill="#fff" />
+    </svg>
+  );
+}
+
 export function PersonPlusIcon() {
   return (
     <svg viewBox="0 0 34 28" aria-hidden="true" fill="#3f4d85">

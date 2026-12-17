@@ -30,6 +30,7 @@ export default function WinnerScreen({ view }) {
 
   if (!result) return null;
   const winner = result.ranking[0];
+  const photoOf = (id) => (view.members.find((m) => m.id === id) || {}).photo;
 
   return (
     <motion.div className="winner-screen" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} data-testid="winner-screen">
@@ -38,7 +39,7 @@ export default function WinnerScreen({ view }) {
         <h1>{winner ? `${winner.name} venceu!` : 'Fim da partida'}</h1>
         {winner && (
           <div className="winner-avatar">
-            <Avatar id={winner.avatar} size="100%" />
+            <Avatar id={winner.avatar} photo={photoOf(winner.id)} size="100%" />
           </div>
         )}
         <ol className="ranking">
@@ -46,7 +47,7 @@ export default function WinnerScreen({ view }) {
             <motion.li key={r.id} initial={{ x: -30, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.3 + i * 0.1 }}>
               <span className="pos">{i + 1}º</span>
               <span className="mini-avatar">
-                <Avatar id={r.avatar} size="100%" />
+                <Avatar id={r.avatar} photo={photoOf(r.id)} size="100%" />
               </span>
               <span className="rname">
                 {r.name}

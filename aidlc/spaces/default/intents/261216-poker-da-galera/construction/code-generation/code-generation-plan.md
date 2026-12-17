@@ -2,9 +2,10 @@
 
 ## Summary
 
-- Builds: servidor Node/Express/Socket.IO com motor de Texas Hold'em puro e testado, mais cliente Vite/React com mesa animada, sons por Web Audio e deploy único no Render
-- Touches: `server/` (engine, salas, socket), `client/` (telas, componentes, animações, áudio), `package.json`, configs de Vite/Jest/Babel, `render.yaml`, `README.md`
-- Tests: cerca de 45 casos Jest em 8 arquivos (motor, bots, salas, integração por socket e a matemática do painel de raise), acima da média do plano leve porque o motor é a prioridade 1
+- Builds: sobre o jogo já pronto (Steps 1 a 31), contas com usuário e senha, modo Ranqueada, reserva e ranking por sala, sala guardada por 15 dias e foto de perfil, em MongoDB com Mongoose (Steps 32 a 41)
+- Touches: `server/accounts/`, `server/db/`, `server/rooms/`, `server/net/`, `server/index.js`, `client/src/` (tela inicial, lobby, perfil, ranking), `package.json`, `vite.config.mjs`, `render.yaml`, `README.md`
+- Tests: os 94 casos atuais continuam passando, mais cerca de 35 novos em 4 arquivos (contas, reserva, sala Ranqueada e integração por rede)
+- Adds: 2 elementos de dados que nenhum requisito pede: `rooms.epoch` e `rooms.players.onTable`; ver Assumptions
 
 ## Decisões técnicas
 
@@ -132,3 +133,32 @@ entidades em memória são cobertas pelos testes do motor e das salas (Steps 4 a
 - [x] **Step 29** — Refazer o visual da mesa seguindo as 17 imagens de `referencias-poker/referencias/` com cores e medidas tiradas dos pixels das imagens (o usuário pediu visual idêntico e confirmou: usar todas as imagens, mantendo o fundo vermelho atual sem mudança). Inclui: aro azul-lilás e encaixe estreito do mascote (sai o creme/dourado do Step 28), placas e etiquetas, pílulas e topo com ícones desenhados em SVG no lugar de emojis e texto, naipes e fonte das cartas, verso rosa, caixa do pote e fichas, timer, anel dourado e medalha, painel de raise. Conferência por comparação lado a lado com as imagens. Personagens e mascote continuam desenhos próprios. (FR7.2–FR7.9, FR8.2, FR8.3, FR9.3, FR9.4, FR9.9)
 - [x] **Step 30** — Nomes das mãos em inglês e sem o valor das cartas, a pedido do usuário (substitui o texto em português de FR1.8 e FR9.9): HIGH CARD, ONE PAIR, TWO PAIR, THREE OF A KIND, STRAIGHT, FLUSH, FULL HOUSE, FOUR OF A KIND, STRAIGHT FLUSH, ROYAL FLUSH; etiqueta do vencedor "WINNER: ..."; ajuda com os mesmos nomes; testes atualizados.
 - [x] **Step 31** — Lápis branco para desenhar na mesa, pedido novo do usuário: botão de lápis para quem está sentado, traço branco só sobre o feltro (validado também no servidor), visível para todos na sala em tempo real e para quem entra ou reconecta, limpo quando a mão termina. Elementos em memória na sala: traços (autor, id, pontos) e número da rodada de desenho, com limite de pontos por mão. Testes de sala, de socket e da geometria do feltro.
+
+## Segunda rodada: contas, reserva por sala e foto (requisitos FR12 a FR16, FR18, NFR10 a NFR13)
+
+Decisões técnicas:
+
+- **Acesso ao banco atrás de uma interface pequena** (`server/db/`): a versão Mongoose é a de produção; a versão em memória serve aos testes e ao desenvolvimento sem banco, e é recusada em produção.
+- **Reserva em um só documento por sala**: reserva e fichas de todos da sala são gravadas juntas, de uma vez, sempre entre duas mãos. Assim a soma nunca fica pela metade, e um reinício volta ao fim da última mão (FR14.7, NFR11). Alternativas rejeitadas: gravar a cada aposta (mais lento e deixaria meia mão salva) e transações entre coleções (complexidade sem ganho aqui).
+- **Sessão em cookie `httpOnly`** com token aleatório; o banco guarda só o hash do token. Alternativa rejeitada: JWT no `localStorage`, que o JavaScript da página consegue ler.
+- **Senha com `scrypt`** do próprio Node, com sal por senha, sem pacote novo.
+- **Foto recortada no navegador** para 256×256 antes do envio e guardada no próprio MongoDB, porque o disco do Render gratuito se perde a cada publicação.
+
+Passos:
+
+- [x] **Step 32** — Dependência `mongoose` e configuração: variável `MONGODB_URI` (sem valor no repositório) em `render.yaml`, proxy `/api` em `vite.config.mjs`. (R2, NFR13)
+- [x] **Step 33** — Modelos Mongoose em `server/db/models.js` e acesso em `server/db/mongoStore.js` e `server/db/memoryStore.js`. `users`: `username` (FR12.1), `usernameKey` único em minúsculas (FR12.1), `passwordHash` (NFR10), `avatar` (FR12.4), `photo.data`, `photo.type`, `photo.version` (FR16.1). `sessions`: `tokenHash` único, `userId`, `expiresAt` com expiração automática (FR12.3, NFR10). `rooms`: `code` único, `ownerId`, `settings` (FR18.1, FR18.4), `started` (FR13.1), `expiresAt` com expiração automática (FR18.2), `players[].userId`, `players[].reserve` (FR14.1), `players[].onTable` e `epoch` (ver Assumptions). Datas de criação e alteração em cada coleção.
+- [x] **Step 34** — Contas em `server/accounts/` (`passwords.js`, `limiter.js`, `Accounts.js`, `routes.js`): criar conta, entrar, sair, perfil, trocar senha, foto validada pelo conteúdo do arquivo, limite de 10 senhas erradas em 15 minutos. (FR12.1–FR12.4, FR16.1, FR16.3, FR16.4, NFR10, NFR12)
+- [x] **Step 35** — Testes de contas: `server/tests/accounts.test.js`. (FR12.x, FR16.x, NFR10)
+- [x] **Step 36** — Reserva em `server/rooms/Ledger.js` (classe pura) e modo Ranqueada em `server/rooms/Room.js`: escolher o modo, tirar bots e convidados da mesa, 1000 fichas fixas, entrada, recomeço, saída, ranking, host da sala guardada. Correção junto: quem sai da sala no meio de uma mão passa a fazer a mesa andar na hora. (FR13.x, FR14.x, FR15.x, FR18.4)
+- [x] **Step 37** — Testes da reserva e da Ranqueada: `server/tests/ledger.test.js` e `server/tests/ranked.test.js`, com uma sequência aleatória longa verificando que a soma é sempre 0. (FR13.x, FR14.x, FR15.x, NFR11)
+- [x] **Step 38** — Sala guardada em `server/rooms/RoomManager.js` e rede em `server/net/socketServer.js` e `server/index.js`: gravar, reabrir pelo código, renovar os 15 dias, reconhecer a conta pelo cookie, encerrar gravando tudo. (FR13.6, FR14.7, FR14.8, FR18.1–FR18.3, FR18.5, NFR12)
+- [x] **Step 39** — Teste de integração por rede: `server/tests/accounts.integration.test.js` (criar conta, Ranqueada com duas contas, sair, reiniciar o servidor e reencontrar a sala). (FR12.x, FR14.7, FR18.1, NFR12)
+- [x] **Step 40** — Cliente: entrar, criar conta e convidado na tela inicial, perfil com recorte de foto, minhas salas, escolha do modo no centro da mesa, ranking da sala, avisos de saída de 1000 da reserva, foto no assento, na tela de vencedor e no ranking. (FR4.1, FR5.1, FR7.3, FR12.x, FR13.1–FR13.5, FR14.9, FR15.x, FR16.x, FR18.3)
+- [x] **Step 41** — Verificação final: suíte completa, build, conferência no navegador, `README.md`, `code-summary.md` e `traceability.json`.
+- [x] **Step 42** — Placa "RESERVA" no canto de cima, embaixo dos botões redondos, com o valor da reserva de quem está jogando a Ranqueada; pedido da pessoa durante a construção, com o lugar marcado numa captura de tela. (FR14.x)
+
+## Assumptions
+
+- Step 33, `rooms.players.onTable`: fichas que a pessoa tinha na mesa no fim da última mão. Sem isso não há como devolver as fichas depois de um reinício (FR14.7).
+- Step 33, `rooms.epoch`: número que aumenta cada vez que um servidor abre a sala. Numa publicação, o servidor antigo e o novo ficam no ar juntos por instantes; com ele, o antigo não consegue gravar por cima do novo.
