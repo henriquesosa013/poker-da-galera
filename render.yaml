@@ -1,0 +1,14 @@
+# Blueprint do Render: um unico servico web que serve o front-end compilado e o Socket.IO.
+services:
+  - type: web
+    name: poker-da-galera
+    runtime: node
+    plan: free
+    branch: main
+    autoDeploy: true # publica sozinho a cada push na main
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 24

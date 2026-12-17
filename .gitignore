@@ -79,3 +79,6 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
+
+# Capturas de tela usadas so como referencia visual
+referencias-poker/

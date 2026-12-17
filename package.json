@@ -1,0 +1,36 @@
+{
+  "name": "poker-da-galera",
+  "version": "1.0.0",
+  "description": "Poker da Galera - Texas Hold'em multiplayer no navegador, para jogar com os amigos",
+  "private": true,
+  "engines": {
+    "node": "^22.18.0 || >=24.11.0"
+  },
+  "scripts": {
+    "dev": "concurrently -n server,client -c magenta,cyan \"npm:dev:server\" \"npm:dev:client\"",
+    "dev:server": "node --watch server/index.js",
+    "dev:client": "vite",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "test": "jest --runInBand"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "framer-motion": "^15.0.3",
+    "gsap": "^3.15.1",
+    "howler": "^2.2.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "@babel/core": "^8.1.8",
+    "@babel/preset-env": "^8.1.5",
+    "@vitejs/plugin-react": "^6.3.1",
+    "babel-jest": "^30.5.2",
+    "concurrently": "^10.1.0",
+    "jest": "^30.5.2",
+    "socket.io-client": "^4.8.4",
+    "vite": "^8.4.4"
+  }
+}

@@ -1,0 +1,239 @@
+'use strict';
+
+/**
+ * Liga o Socket.IO as salas. Toda mensagem do cliente e validada aqui e de novo no motor;
+ * o cliente nunca decide nada: so envia pedidos e recebe estado (room:state) e eventos (game:event).
+ */
+const { Server } = require('socket.io');
+const { RoomManager } = require('../rooms/RoomManager');
+const { RoomError } = require('../rooms/Room');
+const { GameError } = require('../engine/PokerGame');
+
+const MAX_PAYLOAD_BYTES = 4096;
+const RATE_LIMIT = { windowMs: 1000, max: 40 };
+
+function attachSocketServer(httpServer, { manager = new RoomManager(), corsOrigin = false } = {}) {
+  const io = new Server(httpServer, {
+    cors: corsOrigin ? { origin: corsOrigin } : undefined,
+    maxHttpBufferSize: MAX_PAYLOAD_BYTES,
+    serveClient: false,
+  });
+
+  const bound = new WeakSet();
+
+  /** Liga uma sala nova aos sockets: eventos publicos para todos, estado personalizado para cada um. */
+  function bindRoom(room) {
+    if (bound.has(room)) return;
+    bound.add(room);
+    room.sockets = new Map(); // memberId -> socketId
+    let queued = false;
+
+    room.on('events', (events) => {
+      for (const event of events) io.to(`room:${room.code}`).emit('game:event', event);
+      for (const event of events) {
+        if (event.type === 'memberLeft' && event.kicked) {
+          const socketId = room.sockets.get(event.id);
+          if (socketId) {
+            io.to(socketId).emit('room:kicked', { message: 'O host removeu voce da sala.' });
+            const target = io.sockets.sockets.get(socketId);
+            if (target) {
+              target.leave(`room:${room.code}`);
+              target.data.memberId = null;
+              target.data.roomCode = null;
+            }
+            room.sockets.delete(event.id);
+          }
+        }
+      }
+    });
+
+    // O lapis vai direto, fora da fila de animacoes. Quem desenhou ja ve o proprio traco.
+    room.on('draw', (stroke) => {
+      const author = room.sockets.get(stroke.by);
+      const target = io.to(`room:${room.code}`);
+      (author ? target.except(author) : target).emit('table:draw', stroke);
+    });
+
+    room.on('update', () => {
+      if (queued) return;
+      queued = true;
+      queueMicrotask(() => {
+        queued = false;
+        if (room.destroyed) return;
+        for (const [memberId, socketId] of room.sockets) {
+          if (room.members.has(memberId)) io.to(socketId).emit('room:state', room.viewFor(memberId));
+        }
+      });
+    });
+  }
+
+  function attach(socket, room, member) {
+    bindRoom(room);
+    socket.data.roomCode = room.code;
+    socket.data.memberId = member.id;
+    socket.join(`room:${room.code}`);
+    room.sockets.set(member.id, socket.id);
+    socket.emit('table:drawing', room.drawing.snapshot());
+  }
+
+  function ctx(socket) {
+    const room = manager.get(socket.data.roomCode);
+    const memberId = socket.data.memberId;
+    if (!room || !memberId || !room.members.has(memberId)) {
+      throw new RoomError('NOT_IN_ROOM', 'Voce nao esta em uma sala');
+    }
+    return { room, memberId };
+  }
+
+  function text(value, max = 40) {
+    return typeof value === 'string' ? value.slice(0, max) : '';
+  }
+
+  io.on('connection', (socket) => {
+    let windowStart = Date.now();
+    let count = 0;
+    const allowed = () => {
+      const now = Date.now();
+      if (now - windowStart > RATE_LIMIT.windowMs) {
+        windowStart = now;
+        count = 0;
+      }
+      count += 1;
+      return count <= RATE_LIMIT.max;
+    };
+
+    /** Registra um pedido do cliente: valida, executa, responde com { ok } ou { ok:false, error }. */
+    const on = (name, handler) => {
+      socket.on(name, (payload, ack) => {
+        const reply = typeof ack === 'function' ? ack : typeof payload === 'function' ? payload : () => {};
+        const data = typeof payload === 'object' && payload !== null ? payload : {};
+        try {
+          if (!allowed()) throw new RoomError('RATE_LIMIT', 'Calma, voce esta enviando coisas demais');
+          const result = handler(data) || {};
+          reply({ ok: true, ...result });
+        } catch (error) {
+          if (error instanceof RoomError || error instanceof GameError) {
+            reply({ ok: false, error: { code: error.code, message: error.message } });
+          } else {
+            console.error('[socket]', name, error);
+            reply({ ok: false, error: { code: 'INTERNAL', message: 'Algo deu errado no servidor' } });
+          }
+        }
+      });
+    };
+
+    const leaveCurrent = () => {
+      const room = manager.get(socket.data.roomCode);
+      const memberId = socket.data.memberId;
+      if (room && memberId && room.members.has(memberId)) {
+        room.sockets.delete(memberId);
+        room.leave(memberId);
+        manager.collectIfEmpty(room);
+      }
+      if (socket.data.roomCode) socket.leave(`room:${socket.data.roomCode}`);
+      socket.data.roomCode = null;
+      socket.data.memberId = null;
+    };
+
+    on('room:create', ({ name, avatar }) => {
+      leaveCurrent();
+      const { room, member } = manager.create({ name: text(name, 40), avatar });
+      attach(socket, room, member);
+      room.emit('update');
+      return { code: room.code, memberId: member.id, token: member.token };
+    });
+
+    on('room:join', ({ code, name, avatar, spectate }) => {
+      leaveCurrent();
+      const { room, member } = manager.join(text(code, 12), { name: text(name, 40), avatar }, { spectate: Boolean(spectate) });
+      attach(socket, room, member);
+      room.emit('update');
+      return { code: room.code, memberId: member.id, token: member.token };
+    });
+
+    on('room:rejoin', ({ code, token }) => {
+      const { room, member } = manager.rejoin(text(code, 12), text(token, 64));
+      attach(socket, room, member);
+      room.emit('update');
+      return { code: room.code, memberId: member.id, token: member.token };
+    });
+
+    on('room:leave', () => {
+      leaveCurrent();
+    });
+
+    on('room:settings', ({ patch }) => {
+      const { room, memberId } = ctx(socket);
+      room.updateSettings(memberId, patch && typeof patch === 'object' ? patch : {});
+    });
+    on('room:addBot', ({ difficulty }) => {
+      const { room, memberId } = ctx(socket);
+      room.addBot(memberId, text(difficulty, 10) || 'medium');
+    });
+    on('room:removeMember', ({ id }) => {
+      const { room, memberId } = ctx(socket);
+      room.removeMember(memberId, text(id, 40));
+    });
+    on('room:start', () => {
+      const { room, memberId } = ctx(socket);
+      room.startGame(memberId);
+    });
+    on('room:backToLobby', () => {
+      const { room, memberId } = ctx(socket);
+      room.backToLobby(memberId);
+    });
+    on('room:spectate', () => {
+      const { room, memberId } = ctx(socket);
+      room.spectate(memberId);
+    });
+    on('room:sitDown', () => {
+      const { room, memberId } = ctx(socket);
+      room.sitDown(memberId);
+    });
+
+    on('player:sitOut', ({ value }) => {
+      const { room, memberId } = ctx(socket);
+      room.sitOut(memberId, Boolean(value));
+    });
+    on('player:rebuy', () => {
+      const { room, memberId } = ctx(socket);
+      room.rebuy(memberId);
+    });
+
+    on('game:action', ({ type, amount }) => {
+      const { room, memberId } = ctx(socket);
+      room.playerAction(memberId, { type: text(type, 10), amount: typeof amount === 'number' ? amount : undefined });
+    });
+    on('game:show', ({ show }) => {
+      const { room, memberId } = ctx(socket);
+      room.showOrMuck(memberId, Boolean(show));
+    });
+    on('game:preAction', ({ value }) => {
+      const { room, memberId } = ctx(socket);
+      room.setPreAction(memberId, typeof value === 'string' ? value : null);
+    });
+    on('table:draw', ({ stroke, points }) => {
+      const { room, memberId } = ctx(socket);
+      room.draw(memberId, stroke, points);
+    });
+    on('game:emoji', ({ emoji }) => {
+      const { room, memberId } = ctx(socket);
+      room.emoji(memberId, text(emoji, 8));
+    });
+
+    socket.on('disconnect', () => {
+      const room = manager.get(socket.data.roomCode);
+      const memberId = socket.data.memberId;
+      if (!room || !memberId) return;
+      // So marca como desconectado se este socket ainda e o dono do assento (nao foi trocado por reconexao).
+      if (room.sockets && room.sockets.get(memberId) === socket.id) {
+        room.sockets.delete(memberId);
+        room.setConnected(memberId, false);
+      }
+    });
+  });
+
+  return { io, manager };
+}
+
+module.exports = { attachSocketServer };
