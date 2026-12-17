@@ -64,3 +64,11 @@ Antes do push:
 
 Incidente de segurança, sem dano conhecido: a senha que o Atlas gerou sozinho para o usuário do banco apareceu na
 conversa por uma falha do filtro de tela, com o cluster ainda vazio. Foi pedido à pessoa que gerasse uma senha nova; isso não foi conferido aqui.
+## Terceira publicação — 2026-12-17
+
+| Item | Valor |
+|---|---|
+| Resultado | **no ar** |
+| Versão | commit `9ac9588` (borracha, guaxinim, troféu, avisos do lobby) e, antes dela, `416681b` (registros e `/health`) |
+| Conferência | site serviu o código novo cerca de 40 s depois do push |
+| Como voltar | Render, Events: Rollback para `416681b` |

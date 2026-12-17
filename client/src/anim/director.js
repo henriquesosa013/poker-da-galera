@@ -164,10 +164,26 @@ class Director {
         break;
       }
 
+      case 'revealTurn': {
+        // Showdown: a vez de escolher mostrar ou esconder passa para este jogador.
+        const me = store.get().session;
+        if (me && me.memberId === e.playerId) play('yourTurn');
+        break;
+      }
+
+      case 'cardsMucked': {
+        // Fold no showdown: a mesma fumacinha do fold durante a mao.
+        fx.puff(fx.seatAnchor(e.playerId));
+        play('fold');
+        await fx.wait(0.45);
+        break;
+      }
+
       case 'cardsShown': {
         this.lastHands = { ...this.lastHands, ...(e.hands || {}) };
         store.setDisplay({ showdownVisible: true });
         play('flip');
+        await fx.wait(e.winner ? 0.9 : 0.6); // um momento para todos verem as cartas antes do proximo
         break;
       }
 

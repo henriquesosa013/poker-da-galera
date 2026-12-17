@@ -135,7 +135,7 @@ export default function Seat({ player, position, isMe, table, display, clockOffs
         </AnimatePresence>
       </div>
 
-      <div className={`seat-avatar-wrap ${player.isTurn ? 'glow' : ''}`}>
+      <div className={`seat-avatar-wrap ${player.isTurn || (table.phase === 'showdown' && table.pendingRevealIds.includes(player.id)) ? 'glow' : ''}`}>
         <div className="seat-avatar">
           <Avatar id={player.avatar} photo={photo} size="100%" />
         </div>

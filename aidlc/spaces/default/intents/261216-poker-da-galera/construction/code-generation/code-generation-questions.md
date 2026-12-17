@@ -16,8 +16,8 @@ Built without asking: plan approval is off for this piece of work (from scope ex
 Full plan: aidlc/spaces/default/intents/261216-poker-da-galera/construction/code-generation/code-generation-plan.md
 Test instructions: aidlc/spaces/default/intents/261216-poker-da-galera/construction/code-generation/unit-test-instructions.md
 
-[Approval Fingerprint]: sha256:v3:438d66e5f9a3bebb7782ab9816f0dc27b84926670ea209dfbb60f788f4e55003
-[Planned Source]: 021c3a52c9f7b4f711be2d06c347b5d4c562b7322b9671c6ae773b5333a86582
+[Approval Fingerprint]: sha256:v3:853359bf9a8bdcaeb4590f7d5f36e6c38cf070dc171b9f1d98c0107845cddfd9
+[Planned Source]: 746b998289406e52546f253b5577a9121689b3844fb3c2e5a2646a8e1fe9190b
 
 
 [Answer]: Plan approval off

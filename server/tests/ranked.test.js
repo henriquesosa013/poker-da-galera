@@ -82,6 +82,18 @@ describe('modo da partida (FR13)', () => {
     expect(room.started).toBe(true);
   });
 
+  test('START GAME repetido com a partida andando e recusado sem gravar a mao pela metade (NFR11)', async () => {
+    const { manager, store, room, ana } = await rankedRoom();
+    await manager.start(room, ana.id);
+    await flush(room);
+    const saved = JSON.stringify(store.rooms.get(room.code));
+    await expect(manager.start(room, ana.id)).rejects.toMatchObject({ code: 'ALREADY_STARTED' });
+    await flush(room);
+    expect(JSON.stringify(store.rooms.get(room.code))).toBe(saved);
+    const { players } = store.rooms.get(room.code);
+    expect(players.reduce((s, p) => s + p.reserve + p.onTable, 0)).toBe(0);
+  });
+
   test('a mesma conta em outro aparelho retoma o mesmo lugar (FR13.6)', async () => {
     const { manager, room, bia, users } = await rankedRoom();
     const again = manager.join(room.code, { user: users.Bia });

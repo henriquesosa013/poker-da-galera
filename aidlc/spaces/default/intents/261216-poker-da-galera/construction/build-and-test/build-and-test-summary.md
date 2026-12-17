@@ -61,3 +61,13 @@ deles, esta etapa rodou carga, segurança das contas e uma partida no banco real
 
 Depois do monitoramento e dos ajustes do Step 43 (troféu, borracha, avisos do lobby, guaxinim): build ok, 138 de 138
 testes no comando da construção e 2 de 2 no banco real. A matriz acima continua valendo (TC-METHOD e TC-SUITE: Met).
+
+## Atualização — borracha como a do Paint
+
+Build ok, 137 de 137 testes no comando da construção e 2 de 2 no banco real. TC-METHOD e TC-SUITE continuam Met.
+
+## Atualização — showdown um de cada vez e correção da gravação no START GAME
+
+140 de 140 testes, 2 de 2 no banco, carga sem nenhuma diferença na soma em 3 rodadas depois da correção. A carga
+encontrou um defeito anterior (gravação no meio da mão quando START GAME era repetido), corrigido com teste; ver
+`test-results.md`. TC-METHOD e TC-SUITE: Met.

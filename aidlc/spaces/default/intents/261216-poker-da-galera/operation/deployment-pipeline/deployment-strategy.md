@@ -53,3 +53,7 @@ Se algum passo falhar, siga o `rollback-runbook.md`.
 
 A estratégia não muda para os ajustes do Step 43 (troféu, borracha, avisos do lobby, guaxinim). Na conferência depois
 de publicar, `/health` agora mostra também `db`, `online` e `uptimeS`: confira `db: "up"`.
+
+A borracha como a do Paint (Step 44) também não muda a estratégia.
+
+O showdown um de cada vez (Step 45) e a correção do START GAME (Step 46) também não mudam a estratégia.

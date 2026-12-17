@@ -184,6 +184,11 @@ describe('motor: fluxo completo de uma mao (FR1.4, FR1.10, FR2)', () => {
     checkDown(game);
     expect(game.community).toEqual(['9s', '4h', 'Jd', '3c', '8h']);
     expect(game.phase).toBe('showdown');
+    // Ninguem recebe nada antes de os perdedores escolherem: as fichas entregariam quem ganhou.
+    expect(game.result).toBeNull();
+    expect(game.getPlayer('A').chips).toBe(980);
+    game.skipReveals();
+    expect(game.phase).toBe('handOver');
 
     expect(game.result.winners).toEqual(['A']);
     expect(game.result.payouts).toEqual({ A: 60 });
@@ -195,30 +200,53 @@ describe('motor: fluxo completo de uma mao (FR1.4, FR1.10, FR2)', () => {
     expect(game.result.pots[0].handLabel).toBe('ONE PAIR');
   });
 
-  test('showdown: o vencedor mostra sozinho e cada perdedor escolhe mostrar ou esconder', () => {
+  test('showdown: cada perdedor escolhe na sua vez, a partir da esquerda do dealer, e o vencedor mostra por ultimo', () => {
     const game = makeGame(3, { top });
     game.startHand();
     game.act('A', { type: 'call' });
     game.act('B', { type: 'call' });
     game.act('C', { type: 'check' });
     checkDown(game);
-    expect(game.pendingReveal.sort()).toEqual(['B', 'C']);
-    // Antes da escolha, so o vencedor aparece para os outros.
+    // A e o dealer: B escolhe primeiro, depois C. As cartas do vencedor ainda estao fechadas.
+    expect(game.pendingReveal).toEqual(['B']);
+    expect(game.snapshot('B').players.find((p) => p.id === 'A').cards).toEqual([null, null]);
+    expect(game.snapshot('B').pendingRevealIds).toEqual(['B']);
+    expect(() => game.showOrMuck('C', true)).toThrow(GameError); // ainda nao e a vez de C
+
+    game.showOrMuck('B', true);
+    expect(game.pendingReveal).toEqual(['C']);
+    expect(game.snapshot('C').players.find((p) => p.id === 'B').cards).toEqual(['Kh', 'Qh']);
+    expect(game.snapshot('C').players.find((p) => p.id === 'A').cards).toEqual([null, null]);
+    expect(game.result).toBeNull();
+
+    game.showOrMuck('C', false);
+    expect(game.phase).toBe('handOver');
     const seenByB = game.snapshot('B').players;
     expect(seenByB.find((p) => p.id === 'A').cards).toEqual(['As', 'Ad']);
     expect(seenByB.find((p) => p.id === 'C').cards).toEqual([null, null]);
-
-    game.showOrMuck('B', true);
-    game.showOrMuck('C', false);
-    expect(game.phase).toBe('handOver');
-    const seenByA = game.snapshot('A').players;
-    expect(seenByA.find((p) => p.id === 'B').cards).toEqual(['Kh', 'Qh']);
-    expect(seenByA.find((p) => p.id === 'C').cards).toEqual([null, null]);
-    const types = game.drainEvents().map((e) => e.type);
-    expect(types).toContain('cardsShown');
-    expect(types).toContain('cardsMucked');
-    expect(types[types.length - 1]).toBe('handEnded');
+    expect(game.getPlayer('A').chips).toBe(1040);
+    expect(game.result.hands.A.label).toBe('ONE PAIR');
+    expect(game.result.hands.B.label).toBeTruthy();
+    const all = game.drainEvents();
+    const events = all.slice(all.findIndex((e) => e.type === 'showdown') + 1);
+    expect(events.map((e) => e.type)).toEqual(['revealTurn', 'cardsShown', 'revealTurn', 'cardsMucked', 'cardsShown', 'potAwarded', 'handEnded']);
+    expect(events[0].playerId).toBe('B');
+    expect(events[4]).toMatchObject({ playerId: 'A', winner: true, cards: ['As', 'Ad'] });
     expect(() => game.showOrMuck('B', true)).toThrow(GameError);
+  });
+
+  test('showdown: quem sai da mesa esperando a vez esconde as cartas e sai da fila', () => {
+    const game = makeGame(3, { top });
+    game.startHand();
+    game.act('A', { type: 'call' });
+    game.act('B', { type: 'call' });
+    game.act('C', { type: 'check' });
+    checkDown(game);
+    game.removePlayer('C');
+    expect(game.revealQueue).toEqual([]);
+    game.showOrMuck('B', false);
+    expect(game.phase).toBe('handOver');
+    expect(game.result.winners).toEqual(['A']);
   });
 
   test('todos dao fold: o ultimo jogador ganha o pote e pode escolher mostrar ou nao', () => {

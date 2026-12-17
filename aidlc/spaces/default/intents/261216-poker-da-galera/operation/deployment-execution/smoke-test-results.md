@@ -53,3 +53,13 @@ Feito no site publicado, com duas contas de teste apagadas no fim (contas, sess�
 | Página inicial no Chrome | abre com as abas Convidado, Entrar e Criar conta; nenhum erro no console |
 
 Não testado: foto e partida em celular de verdade, outros navegadores, o site acordando depois de dormir.
+## Terceira publicação — 2026-12-17, commit `9ac9588`
+
+| Passo | Resultado |
+|---|---|
+| `/health` | `ok: true`, `db: "up"` |
+| Página serve o código novo (botão do troféu e borracha) | passou |
+| Dois convidados: um desenha, o outro apaga, e o primeiro recebe a remoção | passou |
+
+Não testado no site: o arrasto com o botão direito de um mouse de verdade e o visual do guaxinim (visto só no computador
+local, com o mesmo código).

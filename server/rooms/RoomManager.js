@@ -252,6 +252,8 @@ class RoomManager {
 
   /** Comeca a partida. Na Ranqueada, so se o banco estiver gravando: ninguem joga valendo sem registro. */
   async start(room, memberId) {
+    // Confere antes de gravar: com a partida andando, o retrato pegaria apostas no meio da mao.
+    room.checkStart(memberId);
     if (room.saver) {
       room.saver.touch();
       room.saver.latest = room.record();

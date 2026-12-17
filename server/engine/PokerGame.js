@@ -53,7 +53,9 @@ class PokerGame {
     this.toActId = null;
     this.turnDeadline = null;
     this.result = null;
-    this.pendingReveal = [];
+    this.pendingReveal = []; // quem escolhe agora mostrar ou esconder (no showdown, um perdedor por vez)
+    this.revealQueue = []; // perdedores que ainda vao escolher, na ordem a esquerda do dealer
+    this._pendingShowdown = null; // resultado guardado ate os perdedores escolherem
     this.blindLevel = 0;
     this.blinds = { sb: this.settings.smallBlind, bb: this.settings.bigBlind };
     this.pendingBlindIncrease = false;
@@ -116,6 +118,11 @@ class PokerGame {
     const player = this.getPlayer(id);
     if (!player) return false;
     const handRunning = BETTING_PHASES.includes(this.phase) || this.phase === 'showdown';
+    if (this.revealQueue.includes(id)) {
+      // Saiu esperando a vez de mostrar: esconde as cartas e sai da fila.
+      this.revealQueue = this.revealQueue.filter((x) => x !== id);
+      this._emit({ type: 'cardsMucked', playerId: id });
+    }
     if (player.inHand && handRunning) {
       player.leaving = true;
       if (BETTING_PHASES.includes(this.phase) && !player.folded) {
@@ -212,7 +219,9 @@ class PokerGame {
     }
     this.community = [];
     this.result = null;
-    this.pendingReveal = [];
+    this.pendingReveal = []; // quem escolhe agora mostrar ou esconder (no showdown, um perdedor por vez)
+    this.revealQueue = []; // perdedores que ainda vao escolher, na ordem a esquerda do dealer
+    this._pendingShowdown = null; // resultado guardado ate os perdedores escolherem
     this.currentBet = 0;
     this.minRaise = this.blinds.bb;
     this.toActId = null;
@@ -590,7 +599,6 @@ class PokerGame {
         const amount = share + (remainder > 0 ? 1 : 0);
         if (remainder > 0) remainder -= 1;
         payouts[id] = (payouts[id] || 0) + amount;
-        this.getPlayer(id).chips += amount;
         awards.push({ playerId: id, amount, potIndex });
         winnerIds.add(id);
       }
@@ -603,32 +611,60 @@ class PokerGame {
     });
 
     for (const p of this.players) p.bet = 0;
-
-    // Vencedores mostram as cartas sozinhos; no all-in showdown todos mostram.
-    for (const id of winnerIds) this.getPlayer(id).shown = true;
-    if (allInRunOut) for (const p of live) p.shown = true;
-    this.pendingReveal = live.filter((p) => !p.shown).map((p) => p.id);
-
-    const reveals = {};
-    const handInfo = {};
-    for (const p of live) {
-      if (p.shown) {
-        reveals[p.id] = p.hole.slice();
-        handInfo[p.id] = { label: hands[p.id].label, categoryLabel: hands[p.id].categoryLabel, best: hands[p.id].best };
-      }
-    }
-    this.result = {
-      foldWin: false,
-      winners: [...winnerIds],
-      payouts,
-      pots: potResults,
-      hands: handInfo,
-      allInRunOut,
-    };
     this.phase = 'showdown';
-    this._emit({ type: 'showdown', reveals, hands: handInfo, community: this.community.slice(), allInRunOut });
-    this._emit({ type: 'potAwarded', awards, winners: [...winnerIds], pots: potResults, foldWin: false });
-    if (this.pendingReveal.length === 0) this._finishHand();
+    const info = (id) => ({ label: hands[id].label, categoryLabel: hands[id].categoryLabel, best: hands[id].best });
+    this._pendingShowdown = { awards, payouts, pots: potResults, winners: [...winnerIds], info, allInRunOut };
+
+    if (allInRunOut) {
+      // All-in: todas as cartas ja estavam abertas; o resultado sai de uma vez.
+      const reveals = {};
+      const handInfo = {};
+      for (const p of live) {
+        p.shown = true;
+        reveals[p.id] = p.hole.slice();
+        handInfo[p.id] = info(p.id);
+      }
+      this._emit({ type: 'showdown', reveals, hands: handInfo, community: this.community.slice(), allInRunOut: true });
+      this._payShowdown(handInfo);
+      return;
+    }
+
+    // Sem all-in: os perdedores escolhem um de cada vez, a partir da esquerda do dealer; o vencedor mostra por ultimo.
+    this.revealQueue = seatOrder.filter((p) => !winnerIds.has(p.id)).map((p) => p.id);
+    this._emit({ type: 'showdown', reveals: {}, hands: {}, community: this.community.slice(), allInRunOut: false, sequential: true });
+    this._nextReveal();
+  }
+
+  /** Passa a escolha para o proximo perdedor da fila; sem ninguem, revela o vencedor e paga. */
+  _nextReveal() {
+    const next = this.revealQueue.shift();
+    if (next) {
+      this.pendingReveal = [next];
+      this._emit({ type: 'revealTurn', playerId: next });
+      return;
+    }
+    this.pendingReveal = [];
+    const { winners, info } = this._pendingShowdown;
+    const handInfo = {};
+    for (const id of winners) {
+      const winner = this.getPlayer(id);
+      winner.shown = true;
+      handInfo[id] = info(id);
+      this._emit({ type: 'cardsShown', playerId: id, cards: winner.hole.slice(), hands: { [id]: handInfo[id] }, winner: true });
+    }
+    this._payShowdown(handInfo);
+  }
+
+  /** Paga os potes guardados, publica o resultado e encerra a mao se ninguem mais precisa escolher. */
+  _payShowdown(handInfo) {
+    const { awards, payouts, pots, winners, allInRunOut } = this._pendingShowdown;
+    for (const a of awards) this.getPlayer(a.playerId).chips += a.amount;
+    const hands = { ...handInfo };
+    for (const p of this.players) if (p.shown && p.inHand && !p.folded && !hands[p.id]) hands[p.id] = this._pendingShowdown.info(p.id);
+    this.result = { foldWin: false, winners, payouts, pots, hands, allInRunOut };
+    this._pendingShowdown = null;
+    this._emit({ type: 'potAwarded', awards, winners, pots, foldWin: false });
+    this._finishHand();
   }
 
   /** Jogador escolhe mostrar ou esconder (muck) as cartas depois do showdown ou de ganhar por fold. */
@@ -640,22 +676,29 @@ class PokerGame {
     if (show) {
       player.shown = true;
       const hands = {};
-      if (this.community.length === 5 && !this.result.foldWin) {
-        const ev = evaluate([...player.hole, ...this.community]);
-        hands[playerId] = { label: ev.label, categoryLabel: ev.categoryLabel, best: ev.best };
-        this.result.hands[playerId] = hands[playerId];
-      }
+      if (this._pendingShowdown) hands[playerId] = this._pendingShowdown.info(playerId);
       this._emit({ type: 'cardsShown', playerId, cards: player.hole.slice(), hands });
     } else {
       this._emit({ type: 'cardsMucked', playerId });
     }
-    if (this.pendingReveal.length === 0) this._finishHand();
+    if (this._pendingShowdown) this._nextReveal(); // showdown: vez do proximo perdedor, ou do vencedor
+    else if (this.pendingReveal.length === 0) this._finishHand(); // vitoria por fold: o vencedor escolheu
+  }
+
+  /** O tempo do jogador da vez acabou: ele esconde as cartas e a escolha passa ao proximo. */
+  muckCurrent() {
+    if (this.phase === 'showdown' && this.pendingReveal.length) this.showOrMuck(this.pendingReveal[0], false);
   }
 
   /** Quem ainda nao escolheu esconde as cartas (fim do tempo de escolha). */
   skipReveals() {
     if (this.phase !== 'showdown') return;
-    for (const id of this.pendingReveal.slice()) this.showOrMuck(id, false);
+    // Quem nao escolheu a tempo esconde; os que ainda estavam na fila tambem.
+    if (this._pendingShowdown) {
+      for (const id of this.revealQueue) this._emit({ type: 'cardsMucked', playerId: id });
+      this.revealQueue = [];
+    }
+    while (this.phase === 'showdown' && this.pendingReveal.length) this.showOrMuck(this.pendingReveal[0], false);
   }
 
   _finishHand() {
@@ -730,7 +773,9 @@ class PokerGame {
     this.currentBet = 0;
     this.toActId = null;
     this.turnDeadline = null;
-    this.pendingReveal = [];
+    this.pendingReveal = []; // quem escolhe agora mostrar ou esconder (no showdown, um perdedor por vez)
+    this.revealQueue = []; // perdedores que ainda vao escolher, na ordem a esquerda do dealer
+    this._pendingShowdown = null; // resultado guardado ate os perdedores escolherem
     this.blindLevel = 0;
     this.pendingBlindIncrease = false;
     this.blinds = { sb: this.settings.smallBlind, bb: this.settings.bigBlind };

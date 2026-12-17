@@ -503,7 +503,14 @@
   height: calc(var(--px) * 95);
   perspective: 700px;
   transform-origin: 0 0;
-  transition: transform 0.4s, left 0.4s;
+  transition: transform 0.4s, left 0.4s, top 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+/* mostrei as cartas no showdown: elas sobem um pouco */
+.my-hand.shown .my-card {
+  top: calc(var(--px) * -121);
+}
+.my-hand.shown.fan .my-card {
+  top: calc(var(--px) * -130);
 }
 .my-card.right {
   left: calc(var(--px) * 105);

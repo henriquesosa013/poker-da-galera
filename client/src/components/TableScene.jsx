@@ -157,7 +157,7 @@ export default function TableScene({ view, myId }) {
           />
         ))}
 
-        {!lobby && <MyHand me={table.me && { ...table.me, id: myId }} display={display} position={myPos} folded={Boolean(mySeat && mySeat.folded)} />}
+        {!lobby && <MyHand me={table.me && { ...table.me, id: myId }} display={display} position={myPos} folded={Boolean(mySeat && mySeat.folded)} shown={Boolean(mySeat && mySeat.shown && ['showdown', 'handOver'].includes(table.phase))} />}
 
         {lobby && <LobbyOverlay view={view} onEditSettings={() => setTableSettingsOpen(true)} />}
 

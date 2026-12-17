@@ -2,7 +2,7 @@
 // e o canvas (DrawLayer). Cada traco sabe em que rodada foi feito, para a limpeza do fim da mao
 // apagar so o que e dela.
 
-const strokes = new Map(); // "autor:id" -> { round, points }
+const strokes = new Map(); // "autor:id" -> { round, points, erase } (erase: borracha, apaga o que esta embaixo)
 const listeners = new Set();
 let round = 1;
 
@@ -16,26 +16,19 @@ export const drawing = {
   },
 
   /** Pontos novos, meus (desenhados na hora) ou de outro jogador. */
-  add({ by, stroke, points, round: strokeRound = round }) {
+  add({ by, stroke, points, erase = false, round: strokeRound = round }) {
     const key = `${by}:${stroke}`;
     const existing = strokes.get(key);
     if (existing) existing.points.push(...points);
-    else strokes.set(key, { round: strokeRound, points: points.slice() });
+    else strokes.set(key, { round: strokeRound, points: points.slice(), erase: Boolean(erase) });
     changed();
-  },
-
-  /** Apaga os tracos com estas chaves (borracha, minha ou de outro jogador). */
-  remove(keys) {
-    let any = false;
-    for (const key of keys) any = strokes.delete(key) || any;
-    if (any) changed();
   },
 
   /** Troca tudo pelo que o servidor guardou (ao entrar ou reconectar). */
   load(snapshot) {
     strokes.clear();
     round = snapshot.round;
-    for (const s of snapshot.strokes) strokes.set(`${s.by}:${s.stroke}`, { round, points: s.points.slice() });
+    for (const s of snapshot.strokes) strokes.set(`${s.by}:${s.stroke}`, { round, points: s.points.slice(), erase: Boolean(s.erase) });
     changed();
   },
 

@@ -34,3 +34,6 @@ distância até o servidor.
 Criar conta e entrar são lentos de propósito: o servidor gratuito tem pouco processador, e o cálculo que protege a
 senha é pesado. Não afeta o jogo, só esses dois momentos. `/health` não depende do banco, então ele fica no ar mesmo
 com o banco fora.
+## Terceira publicação — 2026-12-17
+
+`/health` respondeu `{"ok":true,"rooms":0,"online":0,"db":"up","uptimeS":16}` logo depois da troca de versão.

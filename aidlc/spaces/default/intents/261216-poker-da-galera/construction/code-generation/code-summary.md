@@ -163,3 +163,26 @@ Esta parte substitui, acima, a frase "Estado só em memória (sem banco)".
   vidro; continua piscando e sorrindo quando alguém ganha.
 - Testes: 140 passando (borracha na sala, pela rede e mesma conta no cliente e no servidor). Visto no Chrome: troféu
   alinhado, avisos, guaxinim e borracha apagando só o traço tocado, inclusive depois de recarregar a página.
+
+## Borracha como a do Paint (Step 44)
+
+A pessoa pediu outra borracha: em vez de sumir com o traço inteiro, segurar o botão direito "desenha apagando", só por
+onde o mouse passa. Agora a borracha é um traço com `erase: true`, 5 vezes mais grosso que o lápis, desenhado na ordem
+com os outros e com `destination-out` no canvas. O servidor guarda e repassa esse traço como qualquer outro, então
+quem entra depois vê a mesa igual. Saíram `Drawing.erase`, `Room.erase` e o evento `table:erase` do Step 43.
+
+Verificado: 137 testes passando (mais 2 só com o banco) e, no Chrome, um risco cortado no meio pela borracha com as
+pontas intactas. O arrasto com o botão direito foi simulado por script.
+
+## Showdown um de cada vez (Step 45)
+
+- **Motor** (`PokerGame.js`): o resultado é calculado mas guardado (`_pendingShowdown`); `revealQueue` tem os perdedores
+  a partir da esquerda do dealer; `pendingReveal` é só quem escolhe agora. Depois do último perdedor, o vencedor mostra
+  (`cardsShown` com `winner: true`), recebe as fichas e sai `potAwarded`. Durante a fila, `result` fica vazio e as fichas
+  não mudam, para nada entregar o vencedor antes da hora. Quem sai da mesa esperando a vez esconde as cartas.
+- **Sala** (`Room.js`): bot ou quem já saiu esconde em 0,9 s; humano tem 6 s (`muckCurrent`).
+- **Tela**: evento `revealTurn` (sininho para quem tem a vez), fumacinha no `cardsMucked`, minhas cartas sobem ao mostrar,
+  brilho no avatar de quem escolhe, pausa curta depois de cada mostra.
+- Testes: 141 passando (mais 2 só com o banco). Visto no Chrome com dois jogadores automáticos: a vez chegou para mim, as
+  cartas subiram ao mostrar; um espectador registrou a ordem perdedor e depois vencedor.
+- Inalterado: vitória por fold (o vencedor escolhe mostrar) e all-in (todos mostram de uma vez).

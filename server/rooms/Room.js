@@ -359,11 +359,17 @@ class Room extends EventEmitter {
     this.leave(targetId, { kicked: true });
   }
 
-  startGame(memberId) {
+  /** Confere se a partida pode comecar agora. Devolve quem esta sentado. */
+  checkStart(memberId) {
     this._requireHost(memberId);
     if (this.status !== 'lobby') throw new RoomError('ALREADY_STARTED', 'A partida ja comecou');
     const seated = [...this.members.values()].filter((m) => m.role === 'player');
     if (seated.length < 2) throw new RoomError('NOT_ENOUGH_PLAYERS', 'Sao necessarios pelo menos 2 jogadores');
+    return seated;
+  }
+
+  startGame(memberId) {
+    const seated = this.checkStart(memberId);
     this.game.updateSettings(this.settings);
     this.status = 'playing';
     if (this.ledger) {
@@ -446,24 +452,14 @@ class Room extends EventEmitter {
   }
 
   /** Lapis: acrescenta pontos a um traco e avisa a sala ('draw'). So para quem esta sentado. */
-  draw(memberId, stroke, points) {
+  draw(memberId, stroke, points, erase = false) {
     const member = this._member(memberId);
     if (member.role !== 'player') throw new RoomError('NOT_SEATED', 'Sente na mesa para desenhar');
-    const added = this.drawing.add(memberId, stroke, points);
+    const added = this.drawing.add(memberId, stroke, points, erase === true);
     if (!added) throw new RoomError('BAD_DRAWING', 'So da para desenhar na mesa');
     if (added.full) throw new RoomError('DRAWING_FULL', 'O lápis acabou por esta mão. Na próxima ele volta!');
     this.lastActivity = this.now();
     this.emit('draw', added);
-  }
-
-  /** Borracha: so para quem esta sentado, como o lapis. Avisa a sala quais tracos sumiram ('erase'). */
-  erase(memberId, points) {
-    const member = this._member(memberId);
-    if (member.role !== 'player') throw new RoomError('NOT_SEATED', 'Sente na mesa para apagar');
-    const keys = this.drawing.erase(points);
-    if (!keys) throw new RoomError('BAD_DRAWING', 'So da para apagar na mesa');
-    this.lastActivity = this.now();
-    if (keys.length) this.emit('erase', { keys });
   }
 
   emoji(memberId, emoji) {
@@ -646,18 +642,14 @@ class Room extends EventEmitter {
     }
 
     if (game.phase === 'showdown') {
-      const pendingBots = game.pendingReveal.filter((id) => (this.members.get(id) || {}).isBot);
-      if (pendingBots.length) {
-        this._later(this.pacing.botRevealMs, () => {
-          for (const id of pendingBots) if (game.pendingReveal.includes(id)) game.showOrMuck(id, false);
-          this._afterEngineChange();
-        });
-      } else {
-        this._later(this.pacing.revealMs, () => {
-          game.skipReveals();
-          this._afterEngineChange();
-        });
-      }
+      // Um jogador escolhe por vez. Bot (ou quem ja saiu) esconde logo; os outros tem revealMs para escolher.
+      const current = game.pendingReveal[0];
+      const member = this.members.get(current);
+      const quick = !member || member.isBot;
+      this._later(quick ? this.pacing.botRevealMs : this.pacing.revealMs, () => {
+        if (game.pendingReveal[0] === current) game.muckCurrent();
+        this._afterEngineChange();
+      });
       return;
     }
 

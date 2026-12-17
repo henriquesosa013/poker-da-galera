@@ -73,3 +73,17 @@ C. Ainda não
 X. Other (please specify)
 
 [Answer]: A. Sim: commit e push
+
+---
+
+# Quarta publicação: borracha do Paint, showdown um de cada vez e correção do START GAME (2026-12-17)
+
+## Q7. [Operações] Publicar agora?
+O push derruba as partidas em andamento.
+
+A. Sim: commit e push
+B. Só o commit
+C. Ainda não
+X. Other (please specify)
+
+[Answer]: A. Sim: commit e push

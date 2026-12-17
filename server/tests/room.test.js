@@ -235,6 +235,38 @@ describe('salas: andamento com temporizadores (FR1.9, FR6.2, FR7.6)', () => {
   });
 });
 
+describe('salas: showdown um de cada vez', () => {
+  // B: Kh Qh, C: 7c 2d, A (host, dealer): As Ad. Mesa: 9s 4h Jd 3c 8h. A vence.
+  const deck = riggedDeck(['Kh', '7c', 'As', 'Qh', '2d', 'Ad', '9s', '4h', 'Jd', '3c', '8h']);
+
+  test('o bot perdedor esconde logo; o humano tem o tempo dele, e o vencedor aparece no fim', () => {
+    jest.useFakeTimers();
+    const { room, host } = setup({ deckFactory: () => deck.slice(), pacing: { ...FAST, handPauseMs: 60000, revealMs: 6000, botRevealMs: 900 } });
+    const bia = room.join({ name: 'Bia', avatar: 1 });
+    const bot = room.addBot(host.id, 'easy');
+    room.startGame(host.id);
+    const order = room.game.players.map((p) => p.id);
+    expect(order).toEqual([host.id, bia.id, bot.id]);
+    // Todos so pagam e passam ate o showdown.
+    let guard = 0;
+    while (room.game.phase !== 'showdown' && guard < 40) {
+      const id = room.game.toActId;
+      if (id === bot.id) jest.advanceTimersByTime(2100);
+      else room.playerAction(id, { type: room.game.getLegalActions(id).canCheck ? 'check' : 'call' });
+      guard += 1;
+    }
+    expect(room.game.phase).toBe('showdown'); // o bot (rng fixo) paga ate o fim
+    expect(room.game.pendingReveal).toEqual([bia.id]);
+    jest.advanceTimersByTime(5000);
+    expect(room.game.pendingReveal).toEqual([bia.id]); // humano: ainda dentro dos 6 s
+    room.showOrMuck(bia.id, true);
+    expect(room.game.pendingReveal).toEqual([bot.id]);
+    jest.advanceTimersByTime(950); // bot esconde em menos de 1 s
+    expect(room.game.phase).toBe('handOver');
+    expect(room.game.result.winners).toEqual([host.id]);
+  });
+});
+
 describe('salas: lapis na mesa', () => {
   const CENTER = [499, 484, 510, 490];
 
@@ -267,22 +299,22 @@ describe('salas: lapis na mesa', () => {
     expect(() => room.draw(host.id, 2, CENTER)).toThrow(/acabou/);
   });
 
-  test('borracha: apaga os tracos que toca, de qualquer jogador, e so para quem esta sentado', () => {
+  test('borracha: e um traco que apaga, guardado na ordem para todos verem igual', () => {
     const { room, host } = setup();
     const bia = room.join({ name: 'Bia', avatar: 1 });
-    const watcher = room.join({ name: 'Plateia', avatar: 2 }, { spectate: true });
-    const erased = [];
-    room.on('erase', (e) => erased.push(e));
+    const sent = [];
+    room.on('draw', (d) => sent.push(d));
     room.draw(host.id, 1, CENTER);
-    room.draw(bia.id, 1, [700, 700, 710, 705]);
-    room.erase(host.id, [800, 300]); // longe de tudo
-    expect(erased).toEqual([]);
-    room.erase(host.id, [705, 712]); // passa sobre o traco da Bia
-    expect(erased).toEqual([{ keys: [`${bia.id}:1`] }]);
-    expect(room.drawing.snapshot().strokes.map((s) => s.by)).toEqual([host.id]);
-    expect(() => room.erase(watcher.id, CENTER)).toThrow(/Sente/);
-    expect(() => room.erase(host.id, [1, 2, 3])).toThrow(/na mesa/);
-    expect(() => room.erase(host.id, [5000, 10])).toThrow(/na mesa/);
+    room.draw(bia.id, 2, [505, 480, 505, 500], true);
+    room.draw(bia.id, 2, [506, 510], 'sim'); // so true liga a borracha; o traco ja e borracha e continua sendo
+    expect(sent[1]).toMatchObject({ by: bia.id, stroke: 2, erase: true });
+    expect(sent[2]).toMatchObject({ erase: true });
+    expect(sent[0].erase).toBeUndefined();
+    expect(room.drawing.snapshot().strokes).toEqual([
+      { by: host.id, stroke: 1, points: CENTER },
+      { by: bia.id, stroke: 2, erase: true, points: [505, 480, 505, 500, 506, 510] },
+    ]);
+    expect(() => room.draw(bia.id, 3, [10, 10], true)).toThrow(/na mesa/);
   });
 
   test('a mesa e limpa quando a mao termina', () => {

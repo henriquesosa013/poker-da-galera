@@ -72,7 +72,7 @@ export default function ActionBar({ view, myId, onSit, onRebuy }) {
 
   if (!player) return null;
 
-  // Fim do showdown: escolher mostrar ou esconder as cartas.
+  // Showdown: na minha vez, escolher mostrar ou esconder as cartas (um jogador por vez, o vencedor por ultimo).
   if (table.pendingRevealIds.includes(myId)) {
     return (
       <div className="action-bar" data-testid="reveal-bar">

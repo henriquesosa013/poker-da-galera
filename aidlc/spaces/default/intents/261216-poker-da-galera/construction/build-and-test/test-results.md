@@ -91,3 +91,28 @@ Nenhum loop-back foi necessário.
 - No Chrome: troféu alinhado, avisos do lobby acima do assento, guaxinim no lugar do mascote e borracha apagando só o
   traço tocado, inclusive depois de recarregar. O arrasto com o botão direito foi simulado por script; não foi feito
   com um mouse de verdade.
+
+## Quinta execução — 2026-12-17, borracha como a do Paint (Step 44)
+
+- `npm run build`: sucesso.
+- Comando de `unit-test-instructions.md`: **15 arquivos, 137 de 137 passaram**, saída 0 (um teste a menos: a conta de
+  "qual traço a borracha toca" deixou de existir junto com a borracha antiga).
+- `npm run test:banco`: 2 de 2. `npm audit --omit=dev`: 0 vulnerabilidades. Rastreabilidade: passou.
+- No Chrome: risco cortado só no meio pela borracha, pontas intactas (arrasto simulado por script).
+
+## Sexta execução — 2026-12-17, showdown um de cada vez (Step 45)
+
+- `npm run build`: sucesso. Testes da construção: 15 arquivos, 140 de 140 depois da correção abaixo. `test:banco`: 2 de 2.
+- **Defeito encontrado pela carga:** em 1 de cerca de 900 gravações por rodada, a soma de reservas e fichas não dava 0
+  (diferença igual aos blinds). Causa, achada registrando a origem da gravação: `RoomManager.start` gravava a sala antes
+  de conferir se a partida podia começar; um START GAME com a partida andando gravava a mão pela metade e só depois era
+  recusado. O defeito vinha da construção da Ranqueada (Step 38), não do showdown novo.
+- **Correção** (Step 46 do plano): `Room.checkStart` antes de gravar, e teste de regressão
+  "START GAME repetido com a partida andando e recusado sem gravar a mão pela metade".
+- **Depois da correção:** carga com 40 contas repetida 3 vezes, 2607 gravações, todas com soma 0, nenhuma jogada recusada.
+- `npm audit --omit=dev`: 0. Rastreabilidade: passou.
+
+### Loop-back Log
+
+Sem volta à etapa de construção: a correção foi uma linha de conferência mais um teste, feita aqui e registrada no plano
+como Step 46. A pessoa é avisada na aprovação desta etapa.
