@@ -10,7 +10,7 @@
 ## Comando desta unidade (a partir da raiz do projeto)
 
 ```bash
-npx jest --runInBand --runTestsByPath server/tests/cards.test.js server/tests/handEvaluator.test.js server/tests/pots.test.js server/tests/pokerGame.test.js server/tests/bots.test.js server/tests/room.test.js server/tests/socket.integration.test.js server/tests/accounts.test.js server/tests/ledger.test.js server/tests/ranked.test.js server/tests/accounts.integration.test.js client/src/lib/reserve.test.js client/src/lib/betting.test.js client/src/lib/felt.test.js
+npx jest --runInBand --runTestsByPath server/tests/cards.test.js server/tests/handEvaluator.test.js server/tests/pots.test.js server/tests/pokerGame.test.js server/tests/bots.test.js server/tests/room.test.js server/tests/socket.integration.test.js server/tests/accounts.test.js server/tests/ledger.test.js server/tests/ranked.test.js server/tests/accounts.integration.test.js server/tests/log.test.js client/src/lib/reserve.test.js client/src/lib/betting.test.js client/src/lib/felt.test.js
 ```
 
 O comando é executável assim que o Step 2 termina (antes do primeiro teste) e lista só os

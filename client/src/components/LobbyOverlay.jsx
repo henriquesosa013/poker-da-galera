@@ -78,7 +78,7 @@ export default function LobbyOverlay({ view, onEditSettings }) {
 
   return (
     <>
-      <motion.div className="lobby-center" initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 240, damping: 16 }} data-testid="lobby-center">
+      <motion.div className={`lobby-center ${ranked ? 'ranked' : ''}`} initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 240, damping: 16 }} data-testid="lobby-center">
         <ModeChip room={room} canChange={isHost && !room.modeLocked} />
         {isHost ? (
           <GameButton tone="blue" testid="start-game" disabled={seated < 2} onClick={start}>
@@ -90,7 +90,7 @@ export default function LobbyOverlay({ view, onEditSettings }) {
         {isHost && seated < 2 && <div className="wait-note small">{ranked ? 'Chame alguém com conta pelo INVITE.' : 'Chame alguém pelo INVITE ou adicione um bot.'}</div>}
         {ranked && me && me.role === 'player' && (
           <div className="wait-note small" data-testid="buyin-note">
-            Ao começar, saem {formatReserve(room.buyIn)} da sua reserva: {formatReserve(me.reserve)} → {formatReserve(me.reserve - room.buyIn)}
+            Ao começar: reserva {formatReserve(me.reserve)} → {formatReserve(me.reserve - room.buyIn)}
           </div>
         )}
       </motion.div>

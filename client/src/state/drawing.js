@@ -24,6 +24,13 @@ export const drawing = {
     changed();
   },
 
+  /** Apaga os tracos com estas chaves (borracha, minha ou de outro jogador). */
+  remove(keys) {
+    let any = false;
+    for (const key of keys) any = strokes.delete(key) || any;
+    if (any) changed();
+  },
+
   /** Troca tudo pelo que o servidor guardou (ao entrar ou reconectar). */
   load(snapshot) {
     strokes.clear();

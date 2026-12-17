@@ -149,3 +149,17 @@ Esta parte substitui, acima, a frase "Estado só em memória (sem banco)".
 
 - Com o `.env` preenchido, rodar o jogo no computador usa o mesmo banco que a versão publicada vai usar.
 - O usuário do banco criado pelo Atlas tem permissão de administrador do cluster. Para o jogo, bastaria leitura e escrita.
+
+## Ajustes depois da publicação (Step 43)
+
+- **Troféu do ranking:** ficava mais baixo que os outros botões redondos, porque a classe `ranking` também é a da lista
+  da tela de vencedor e trazia uma margem. Agora usa `ranking-btn`.
+- **Borracha:** com o lápis ligado, segurar o botão direito do mouse apaga para todos os traços que tocar, de qualquer
+  jogador. O menu do botão direito não abre sobre a mesa. Servidor: `Drawing.erase`, `Room.erase` e o evento
+  `table:erase`; a conta de quais traços foram tocados considera as linhas entre os pontos. Só no mouse: no celular não
+  há botão direito.
+- **Avisos do lobby da Ranqueada:** sobem e ficam menores, sem cobrir o assento de baixo.
+- **Mascote:** guaxinim desenhado aqui (cabeça, máscara, focinho e gravata-borboleta verde), sem mãos, na mesma esfera de
+  vidro; continua piscando e sorrindo quando alguém ganha.
+- Testes: 140 passando (borracha na sala, pela rede e mesma conta no cliente e no servidor). Visto no Chrome: troféu
+  alinhado, avisos, guaxinim e borracha apagando só o traço tocado, inclusive depois de recarregar a página.

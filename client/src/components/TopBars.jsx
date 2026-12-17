@@ -136,7 +136,7 @@ export default function TopBars({ view, myId, onHelp, onSettings, pencil, onPenc
 
       <div className="top-right">
         {room.mode === 'RANKED' && (
-          <RoundButton label="Ranking da sala" testid="ranking-btn" className="ranking" onClick={onRanking}>
+          <RoundButton label="Ranking da sala" testid="ranking-btn" className="ranking-btn" onClick={onRanking}>
             <TrophyIcon />
           </RoundButton>
         )}

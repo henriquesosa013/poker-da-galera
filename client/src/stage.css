@@ -1047,6 +1047,18 @@ button.mode-chip:disabled {
 .wait-note.small {
   font-size: calc(var(--px) * 13);
 }
+/* Ranqueada: o botao do modo e maior e ha dois avisos; o bloco sobe e fica mais compacto para nao cobrir o assento */
+.lobby-center.ranked {
+  top: calc(var(--px) * 282);
+  gap: calc(var(--px) * 9);
+}
+.lobby-center.ranked .wait-note {
+  padding: calc(var(--px) * 4) calc(var(--px) * 13);
+  font-size: calc(var(--px) * 12);
+}
+.draw-pad.erasing {
+  cursor: cell;
+}
 .lobby-settings {
   position: absolute;
   right: calc(var(--px) * 22);
@@ -1189,7 +1201,7 @@ button.mode-chip:disabled {
   min-width: 0;
 }
 /* o ranking desce para a segunda linha, ao lado da reserva: cinco botoes nao cabem na primeira */
-.scene.portrait .round-btn.ranking {
+.scene.portrait .round-btn.ranking-btn {
   position: absolute;
   right: 0;
   top: calc(var(--px) * 72);

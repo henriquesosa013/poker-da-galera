@@ -58,3 +58,18 @@ C. Eu mesmo faço
 X. Other (please specify)
 
 [Answer]: A. Sim, as duas mudanças (feitas e conferidas em 2026-12-17)
+
+---
+
+# Terceira publicação: ajustes do Step 43 (2026-12-17)
+
+## Q6. [Operações] Publicar os ajustes agora?
+Troféu alinhado, borracha no botão direito, avisos do lobby menores e o guaxinim. O push derruba as partidas em
+andamento.
+
+A. Sim: commit e push
+B. Só o commit
+C. Ainda não
+X. Other (please specify)
+
+[Answer]: A. Sim: commit e push

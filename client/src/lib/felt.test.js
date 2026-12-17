@@ -1,4 +1,4 @@
-import { FELT, isOnFelt, toTablePoint } from './felt';
+import { FELT, isOnFelt, toTablePoint, eraseHits } from './felt';
 
 describe('lapis: so desenha no feltro', () => {
   test('o centro e as pontas internas estao no feltro', () => {
@@ -20,4 +20,14 @@ describe('lapis: so desenha no feltro', () => {
     expect(desktop).toEqual({ x: 500, y: 500 });
     expect(phone).toEqual(desktop);
   });
+});
+
+test('borracha do cliente acha os mesmos tracos que a do servidor', () => {
+  const { eraseHits: serverHits } = require('../../../server/rooms/Drawing');
+  const strokes = new Map([['a:1', { points: [100, 100, 140, 100] }], ['b:2', { points: [500, 500] }]]);
+  for (const points of [[120, 110], [500, 518], [500, 519], [900, 900]]) {
+    expect(eraseHits(strokes, points)).toEqual(serverHits(strokes, points));
+  }
+  expect(eraseHits(strokes, [120, 110])).toEqual(['a:1']);
+  expect(eraseHits(strokes, [500, 519])).toEqual([]);
 });

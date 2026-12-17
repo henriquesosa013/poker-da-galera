@@ -79,3 +79,15 @@ Script sem arquivo no repositório: servidor real, banco em memória, 5 salas co
 ## Loop-Back Log
 
 Nenhum loop-back foi necessário.
+
+## Quarta execução — 2026-12-17, depois do monitoramento e dos ajustes (Step 43)
+
+- `npm run build`: sucesso. JS 608 kB (199 kB com gzip).
+- Comando de `unit-test-instructions.md` (agora com `log.test.js`): **15 arquivos, 138 de 138 passaram**, saída 0.
+  Somados ao `mongoStore.test.js` (só com o banco), o total da suíte é 140.
+- `npm run test:banco`: 2 de 2 no MongoDB Atlas, já com o usuário só de leitura e escrita.
+- `npm audit --omit=dev`: 0 vulnerabilidades.
+- Rastreabilidade: passou, nenhum requisito sem cobertura.
+- No Chrome: troféu alinhado, avisos do lobby acima do assento, guaxinim no lugar do mascote e borracha apagando só o
+  traço tocado, inclusive depois de recarregar. O arrasto com o botão direito foi simulado por script; não foi feito
+  com um mouse de verdade.

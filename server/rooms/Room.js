@@ -456,6 +456,16 @@ class Room extends EventEmitter {
     this.emit('draw', added);
   }
 
+  /** Borracha: so para quem esta sentado, como o lapis. Avisa a sala quais tracos sumiram ('erase'). */
+  erase(memberId, points) {
+    const member = this._member(memberId);
+    if (member.role !== 'player') throw new RoomError('NOT_SEATED', 'Sente na mesa para apagar');
+    const keys = this.drawing.erase(points);
+    if (!keys) throw new RoomError('BAD_DRAWING', 'So da para apagar na mesa');
+    this.lastActivity = this.now();
+    if (keys.length) this.emit('erase', { keys });
+  }
+
   emoji(memberId, emoji) {
     this._member(memberId);
     if (!EMOJIS.includes(emoji)) throw new RoomError('BAD_EMOJI', 'Emoji invalido');

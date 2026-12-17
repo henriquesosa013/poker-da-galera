@@ -68,6 +68,8 @@ function attachSocketServer(httpServer, { manager = new RoomManager(), accounts 
       (author ? target.except(author) : target).emit('table:draw', stroke);
     });
 
+    room.on('erase', (erased) => io.to(`room:${room.code}`).emit('table:erase', erased));
+
     room.on('update', () => {
       if (queued) return;
       queued = true;
@@ -265,6 +267,10 @@ function attachSocketServer(httpServer, { manager = new RoomManager(), accounts 
     on('table:draw', ({ stroke, points }) => {
       const { room, memberId } = ctx(socket);
       room.draw(memberId, stroke, points);
+    });
+    on('table:erase', ({ points }) => {
+      const { room, memberId } = ctx(socket);
+      room.erase(memberId, points);
     });
     on('game:emoji', ({ emoji }) => {
       const { room, memberId } = ctx(socket);

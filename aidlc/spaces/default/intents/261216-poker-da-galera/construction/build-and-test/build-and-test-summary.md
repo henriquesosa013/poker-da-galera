@@ -52,7 +52,12 @@ deles, esta etapa rodou carga, segurança das contas e uma partida no banco real
 ## Limitações conhecidas e pendências
 
 - O computador e o site vão usar o mesmo banco (`poker_da_galera`) enquanto usarem o mesmo endereço.
-- O usuário do banco tem permissão de administrador do cluster; leitura e escrita bastariam.
+- O usuário do banco foi reduzido de administrador para leitura e escrita em 2026-12-17.
 - Senha esquecida não tem recuperação, por escolha (sem e-mail).
 - Sem medição de fluidez, sem teste em aparelho real nem em outros navegadores, e nenhum som foi ouvido.
 - Não há testes automatizados em navegador.
+
+## Atualização — 2026-12-17
+
+Depois do monitoramento e dos ajustes do Step 43 (troféu, borracha, avisos do lobby, guaxinim): build ok, 138 de 138
+testes no comando da construção e 2 de 2 no banco real. A matriz acima continua valendo (TC-METHOD e TC-SUITE: Met).

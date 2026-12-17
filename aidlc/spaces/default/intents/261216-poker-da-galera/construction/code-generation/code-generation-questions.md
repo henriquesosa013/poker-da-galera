@@ -8,15 +8,16 @@ before it is built, ask in chat.
 
 Built without asking: plan approval is off for this piece of work (from scope express).
 
-- Builds: servidor Node/Express/Socket.IO com motor de Texas Hold'em puro e testado, mais cliente Vite/React com mesa animada, sons por Web Audio e deploy único no Render
-- Touches: `server/` (engine, salas, socket), `client/` (telas, componentes, animações, áudio), `package.json`, configs de Vite/Jest/Babel, `render.yaml`, `README.md`
-- Tests: cerca de 45 casos Jest em 8 arquivos (motor, bots, salas, integração por socket e a matemática do painel de raise), acima da média do plano leve porque o motor é a prioridade 1
+- Builds: sobre o jogo já pronto (Steps 1 a 31), contas com usuário e senha, modo Ranqueada, reserva e ranking por sala, sala guardada por 15 dias e foto de perfil, em MongoDB com Mongoose (Steps 32 ...
+- Touches: `server/accounts/`, `server/db/`, `server/rooms/`, `server/net/`, `server/index.js`, `client/src/` (tela inicial, lobby, perfil, ranking), `package.json`, `vite.config.mjs`, `render.yaml`,...
+- Tests: os 94 casos atuais continuam passando, mais cerca de 35 novos em 4 arquivos (contas, reserva, sala Ranqueada e integração por rede)
+- Adds: 2 elementos de dados que nenhum requisito pede: `rooms.epoch` e `rooms.players.onTable`; ver Assumptions
 
 Full plan: aidlc/spaces/default/intents/261216-poker-da-galera/construction/code-generation/code-generation-plan.md
 Test instructions: aidlc/spaces/default/intents/261216-poker-da-galera/construction/code-generation/unit-test-instructions.md
 
-[Approval Fingerprint]: sha256:v3:b7a72e2201f49a3779c068520c8ea7ff25b162c9b7a069a6e7d7abcd3908f551
-[Planned Source]: a2fb51df9985d75c0cf7cfd610820b25767a9df8107e8462faa0861897907033
+[Approval Fingerprint]: sha256:v3:438d66e5f9a3bebb7782ab9816f0dc27b84926670ea209dfbb60f788f4e55003
+[Planned Source]: 021c3a52c9f7b4f711be2d06c347b5d4c562b7322b9671c6ae773b5333a86582
 
 
 [Answer]: Plan approval off

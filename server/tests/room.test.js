@@ -267,6 +267,24 @@ describe('salas: lapis na mesa', () => {
     expect(() => room.draw(host.id, 2, CENTER)).toThrow(/acabou/);
   });
 
+  test('borracha: apaga os tracos que toca, de qualquer jogador, e so para quem esta sentado', () => {
+    const { room, host } = setup();
+    const bia = room.join({ name: 'Bia', avatar: 1 });
+    const watcher = room.join({ name: 'Plateia', avatar: 2 }, { spectate: true });
+    const erased = [];
+    room.on('erase', (e) => erased.push(e));
+    room.draw(host.id, 1, CENTER);
+    room.draw(bia.id, 1, [700, 700, 710, 705]);
+    room.erase(host.id, [800, 300]); // longe de tudo
+    expect(erased).toEqual([]);
+    room.erase(host.id, [705, 712]); // passa sobre o traco da Bia
+    expect(erased).toEqual([{ keys: [`${bia.id}:1`] }]);
+    expect(room.drawing.snapshot().strokes.map((s) => s.by)).toEqual([host.id]);
+    expect(() => room.erase(watcher.id, CENTER)).toThrow(/Sente/);
+    expect(() => room.erase(host.id, [1, 2, 3])).toThrow(/na mesa/);
+    expect(() => room.erase(host.id, [5000, 10])).toThrow(/na mesa/);
+  });
+
   test('a mesa e limpa quando a mao termina', () => {
     const { room, host } = setup();
     room.join({ name: 'Bia', avatar: 1 });

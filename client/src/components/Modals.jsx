@@ -46,7 +46,7 @@ const HOW_TO = [
   'Na sua vez, você escolhe: CHECK (passar) ou CALL (pagar a aposta), FOLD (desistir) ou RAISE/BET (aumentar).',
   'Fora da sua vez, use as pré-ações: CHECK, CHECK/FOLD ou CALL ANY.',
   'Depois da última rodada de apostas, quem ficou na mão pode mostrar as cartas (SHOW CARDS) ou esconder (FOLD). Ganha a melhor mão de 5 cartas.',
-  'O botão de lápis deixa você desenhar no feltro; todo mundo vê, e a mesa é limpa quando a mão termina.',
+  'O botão de lápis deixa você desenhar no feltro; todo mundo vê, e a mesa é limpa quando a mão termina. Com o lápis ligado, segure o botão direito do mouse e passe por cima de um desenho para apagá-lo.',
   'O jogo continua até alguém ficar com todas as fichas da mesa. Veja o ranking das mãos no botão ? do topo.',
   'No modo Ranqueada, cada entrada tira $1,000 da sua reserva na sala e, ao sair, suas fichas voltam para ela. Veja o ranking no troféu do topo.',
   'O host usa Add Bot para completar a mesa, passa o mouse no avatar de um bot ou jogador e clica no X para remover, e usa Edit Table Settings para mudar as regras.',

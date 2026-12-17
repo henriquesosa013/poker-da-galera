@@ -48,3 +48,8 @@ Se algum passo falhar, siga o `rollback-runbook.md`.
 - Primeiro acesso depois de um período parado no plano gratuito demora alguns segundos (o serviço "acorda").
 - Banco: coleções e índices são criados sozinhos na primeira conexão. Não há dados antigos a migrar nesta publicação.
 - `/health` não depende do banco, de propósito: com o banco fora do ar, o Casual continua no ar.
+
+## Atualização — 2026-12-17
+
+A estratégia não muda para os ajustes do Step 43 (troféu, borracha, avisos do lobby, guaxinim). Na conferência depois
+de publicar, `/health` agora mostra também `db`, `online` e `uptimeS`: confira `db: "up"`.

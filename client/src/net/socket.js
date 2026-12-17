@@ -32,6 +32,7 @@ socket.on('room:state', (view) => {
 });
 socket.on('game:event', (event) => director.push(event));
 socket.on('table:draw', (stroke) => drawing.add(stroke));
+socket.on('table:erase', ({ keys }) => drawing.remove(keys));
 socket.on('table:drawing', (snapshot) => drawing.load(snapshot));
 socket.on('room:kicked', ({ message }) => {
   const { session } = store.get();

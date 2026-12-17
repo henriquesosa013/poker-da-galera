@@ -62,7 +62,7 @@ Se algo disso faltar, o site sobe do mesmo jeito, só com o modo Casual.
 
 | Portão | Comando | Passa quando |
 |---|---|---|
-| Testes | `npm test` | todos passam (hoje: 133) |
+| Testes | `npm test` | todos passam (hoje: 140, dos quais 2 só com o banco) |
 | Banco real | `npm run test:banco` | 2 testes passam (quando mudar algo em `server/db/`) |
 | Build | `npm run build` | termina sem erro |
 | Partida de fumaça local | `npm start` e abrir `http://localhost:3001` | criar sala, adicionar bot e começar uma mão funciona |

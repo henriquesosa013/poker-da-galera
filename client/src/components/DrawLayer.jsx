@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { drawing } from '../state/drawing';
 import { store } from '../state/store';
 import { request } from '../net/socket';
-import { DRAW_UNITS, isOnFelt, toTablePoint } from '../lib/felt';
+import { DRAW_UNITS, eraseHits, isOnFelt, toTablePoint } from '../lib/felt';
 
 const SEND_EVERY_MS = 60;
 const MAX_BATCH = 60; // pontos por mensagem (o servidor aceita ate 80)
@@ -60,7 +60,10 @@ export function DrawCanvas() {
   return <canvas ref={ref} className="draw-canvas" aria-hidden="true" data-testid="draw-canvas" />;
 }
 
-/** Area que recebe o lapis. So existe com o lapis ligado, entao nao atrapalha os cliques do jogo. */
+/**
+ * Area que recebe o lapis. So existe com o lapis ligado, entao nao atrapalha os cliques do jogo.
+ * Botao esquerdo desenha; segurar o direito vira borracha e apaga os tracos que tocar, de qualquer jogador.
+ */
 export function DrawPad({ myId }) {
   const ref = useRef(null);
 
@@ -100,30 +103,69 @@ export function DrawPad({ myId }) {
       if (!timer) timer = setTimeout(flush, SEND_EVERY_MS);
     };
 
+    // Borracha: apaga na hora aqui e manda os pontos para o servidor apagar para todos.
+    let erasing = null; // { pending: [], last }
+    let eraseTimer = 0;
+    const sendErase = () => {
+      eraseTimer = 0;
+      if (!erasing || !erasing.pending.length) return;
+      const points = erasing.pending.splice(0, MAX_BATCH * 2);
+      request('table:erase', { points }).catch((error) => store.toast(error.message, 'error'));
+      if (erasing.pending.length) eraseTimer = setTimeout(sendErase, SEND_EVERY_MS);
+    };
+    const erasePoint = (event) => {
+      const { x, y } = toTablePoint(event.clientX, event.clientY, pad.getBoundingClientRect());
+      if (x < 0 || y < 0 || x > DRAW_UNITS || y > DRAW_UNITS) return;
+      if (erasing.last && Math.hypot(x - erasing.last.x, y - erasing.last.y) < 6) return;
+      erasing.last = { x, y };
+      erasing.pending.push(x, y);
+      drawing.remove(eraseHits(drawing.strokes, [x, y]));
+      if (!eraseTimer) eraseTimer = setTimeout(sendErase, SEND_EVERY_MS);
+    };
+    const stopErasing = () => {
+      clearTimeout(eraseTimer);
+      while (erasing && erasing.pending.length) sendErase();
+      clearTimeout(eraseTimer);
+      eraseTimer = 0;
+      erasing = null;
+      pad.classList.remove('erasing');
+    };
+
     let down = false;
     const onDown = (event) => {
-      if (event.button !== 0) return;
+      if (event.button !== 0 && event.button !== 2) return;
       event.preventDefault();
       pad.setPointerCapture(event.pointerId);
       down = true;
-      addPoint(event);
+      if (event.button === 2) {
+        erasing = { pending: [], last: null };
+        pad.classList.add('erasing');
+        erasePoint(event);
+      } else {
+        addPoint(event);
+      }
     };
     const onMove = (event) => {
       if (!down) return;
       const steps = event.getCoalescedEvents ? event.getCoalescedEvents() : [];
-      (steps.length ? steps : [event]).forEach(addPoint);
+      (steps.length ? steps : [event]).forEach(erasing ? erasePoint : addPoint);
     };
     const onUp = () => {
       down = false;
       finish();
+      stopErasing();
     };
+    const noMenu = (event) => event.preventDefault(); // o botao direito e da borracha, nao do menu
 
     pad.addEventListener('pointerdown', onDown);
     pad.addEventListener('pointermove', onMove);
     pad.addEventListener('pointerup', onUp);
     pad.addEventListener('pointercancel', onUp);
+    pad.addEventListener('contextmenu', noMenu);
     return () => {
       finish();
+      stopErasing();
+      pad.removeEventListener('contextmenu', noMenu);
       pad.removeEventListener('pointerdown', onDown);
       pad.removeEventListener('pointermove', onMove);
       pad.removeEventListener('pointerup', onUp);

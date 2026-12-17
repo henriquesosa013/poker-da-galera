@@ -145,12 +145,19 @@ describe('integracao por socket (FR3.2, FR3.3, FR4.2, FR4.6, NFR1, NFR4)', () =>
     expect(own).toEqual([]); // quem desenhou nao recebe o proprio traco de volta
     expect((await call(bia, 'table:draw', { stroke: 1, points: [5, 5] })).error.code).toBe('BAD_DRAWING');
 
+    const erasedAt = [];
+    ana.on('table:erase', (e) => erasedAt.push(e));
+    expect((await call(bia, 'table:erase', { points: [510, 492] })).ok).toBe(true);
+    await until(() => erasedAt.length, 'borracha da Bia');
+    expect(erasedAt[0]).toEqual({ keys: [`${created.memberId}:7`] });
+    expect((await call(ana, 'table:draw', { stroke: 8, points: [499, 484, 520, 500] })).ok).toBe(true);
+
     const caio = client();
     let drawing = null;
     caio.on('table:drawing', (d) => { drawing = d; });
     await call(caio, 'room:join', { code: created.code, name: 'Caio', avatar: 2 });
     await until(() => drawing, 'desenho guardado');
-    expect(drawing.strokes).toEqual([{ by: created.memberId, stroke: 7, points: [499, 484, 520, 500] }]);
+    expect(drawing.strokes).toEqual([{ by: created.memberId, stroke: 8, points: [499, 484, 520, 500] }]);
   });
 
   test('o servidor responde /health e mensagens malformadas nao derrubam nada', async () => {
